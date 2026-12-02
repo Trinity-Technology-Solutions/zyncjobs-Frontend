@@ -53,6 +53,10 @@ export interface AutocompleteComboboxProps {
   dataSource?: DataSourceKey;
   id?: string;
   showDropdownToggle?: boolean;
+  openOnFocus?: boolean;
+  preserveValueOnSearch?: boolean;
+  dropdownClassName?: string;
+  renderOption?: (option: ComboboxOption, isSelected: boolean) => React.ReactNode;
 }
 
 export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
@@ -79,10 +83,15 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
   dataSource,
   id,
   showDropdownToggle = true,
+  openOnFocus = false,
+  preserveValueOnSearch = false,
+  dropdownClassName = '',
+  renderOption,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [chevronOpened, setChevronOpened] = useState(false);
   const [backendOptions, setBackendOptions] = useState<ComboboxOption[]>([]);
@@ -94,6 +103,7 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
   const debounceRef = useRef<NodeJS.Timeout>();
   const mountedRef = useRef(true);
   const isComposingRef = useRef(false);
+  const justSelectedRef = useRef(false);
 
   const generatedId = useMemo(() => `combobox-${Math.random().toString(36).slice(2, 9)}`, []);
   const comboboxId = id || generatedId;
@@ -152,27 +162,31 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
   }, [allOptions, backendOptions, dataSource]);
 
   const filteredOptions = useMemo<ComboboxOptionWithMeta[]>(() => {
+    const activeQuery = preserveValueOnSearch && !isSearching ? '' : searchQuery;
     const opts = mergedOptions
       .filter(opt => !opt.disabled)
       .filter(opt =>
-        !searchQuery ||
-        opt.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        opt.value.toLowerCase().includes(searchQuery.toLowerCase())
+        !activeQuery ||
+        opt.label.toLowerCase().includes(activeQuery.toLowerCase()) ||
+        opt.value.toLowerCase().includes(activeQuery.toLowerCase())
       );
     return opts.slice(0, effectiveMaxOptions);
-  }, [searchQuery, mergedOptions, effectiveMaxOptions]);
+  }, [searchQuery, isSearching, preserveValueOnSearch, mergedOptions, effectiveMaxOptions]);
 
-  const showDropdown = searchQuery.length > 0
+  const showDropdown = (preserveValueOnSearch ? isSearching && searchQuery.length > 0 : searchQuery.length > 0)
     ? (filteredOptions.length > 0 || (allowCustom) || isLoading)
     : (chevronOpened && filteredOptions.length > 0);
 
   const selectOption = useCallback((option: ComboboxOptionWithMeta) => {
+    justSelectedRef.current = true;
     onChange(option.value);
     setSearchQuery('');
+    setIsSearching(false);
     setHighlightedIndex(-1);
     setIsOpen(false);
     setChevronOpened(false);
     inputRef.current?.focus();
+    setTimeout(() => { justSelectedRef.current = false; }, 120);
   }, [onChange]);
 
   const handleCustomCreate = useCallback(() => {
@@ -185,15 +199,17 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
   const openDropdown = useCallback(() => {
     if (!disabled) {
       setIsOpen(true);
-      setHighlightedIndex(-1);
+      const selectedIdx = value ? filteredOptions.findIndex(o => o.value === value && !o.disabled) : -1;
+      setHighlightedIndex(selectedIdx);
     }
-  }, [disabled]);
+  }, [disabled, value, filteredOptions]);
 
   const closeDropdown = useCallback(() => {
     setIsOpen(false);
     setChevronOpened(false);
     setHighlightedIndex(-1);
     setSearchQuery('');
+    setIsSearching(false);
   }, []);
 
   const handleKeyDown = useCallback((e: KeyboardEvent<HTMLInputElement>) => {
@@ -231,7 +247,15 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
       }
       case 'Backspace':
       case 'Delete': {
-        if (value && !searchQuery) {
+        if (preserveValueOnSearch) {
+          if (!isSearching) {
+            e.preventDefault();
+            setIsSearching(true);
+            setSearchQuery('');
+            setChevronOpened(true);
+            openDropdown();
+          }
+        } else if (value && !searchQuery) {
           e.preventDefault();
           onChange('');
         }
@@ -268,18 +292,25 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
       default:
         break;
     }
-  }, [isOpen, filteredOptions, highlightedIndex, openDropdown, closeDropdown, selectOption, allowCustom, searchQuery, handleCustomCreate]);
+  }, [isOpen, filteredOptions, highlightedIndex, openDropdown, closeDropdown, selectOption, allowCustom, searchQuery, handleCustomCreate, preserveValueOnSearch, isSearching, value, onChange]);
 
   const handleInputChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
-    if (value) onChange('');
+    if (preserveValueOnSearch) {
+      setIsSearching(true);
+    } else if (value) {
+      onChange('');
+    }
     setSearchQuery(val);
-    if (!isOpen) openDropdown();
+    if (!isOpen) {
+      setChevronOpened(true);
+      openDropdown();
+    }
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       // debounced search if needed
     }, debounceMs);
-  }, [isOpen, openDropdown, debounceMs, value, onChange]);
+  }, [isOpen, openDropdown, debounceMs, value, onChange, preserveValueOnSearch]);
 
   const handleInputBlur = useCallback((e: FocusEvent<HTMLInputElement>) => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -375,13 +406,15 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
           ${opt.disabled ? 'text-gray-400 cursor-not-allowed' : ''}
           ${idx === highlightedIndex
             ? 'bg-blue-50 text-blue-700 outline-none'
-            : 'text-gray-700 hover:bg-gray-50'}
+            : value === opt.value
+              ? 'bg-blue-50/50 text-blue-700'
+              : 'text-gray-700 hover:bg-gray-50'}
         `}
         onClick={() => !opt.disabled && handleOptionClick(opt)}
         onMouseDown={e => e.preventDefault()}
         onMouseEnter={() => !opt.disabled && setHighlightedIndex(idx)}
       >
-        <span className="truncate">{opt.label}</span>
+        {renderOption ? renderOption(opt, value === opt.value) : <span className="truncate">{opt.label}</span>}
         {value === opt.value && !opt.disabled && (
           <Check className="w-4 h-4 text-blue-600 flex-shrink-0" />
         )}
@@ -426,11 +459,27 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
             aria-invalid={!!error}
             aria-describedby={error ? `${inputId}-error` : helperText ? `${inputId}-helper` : undefined}
             placeholder={placeholder}
-            value={value ? selectedLabel ?? value : searchQuery}
+            value={preserveValueOnSearch
+              ? (isSearching ? searchQuery : (value ? selectedLabel ?? value : searchQuery))
+              : (value ? selectedLabel ?? value : searchQuery)}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
+            onClick={() => {
+              if (openOnFocus && !disabled && !isOpen) {
+                setChevronOpened(true);
+                openDropdown();
+              }
+            }}
             onFocus={() => {
-              if (!isComposingRef.current && searchQuery.length > 0) openDropdown();
+              if (justSelectedRef.current) return;
+              if (!isComposingRef.current) {
+                if (openOnFocus) {
+                  setChevronOpened(true);
+                  openDropdown();
+                } else if (searchQuery.length > 0) {
+                  openDropdown();
+                }
+              }
             }}
             onBlur={handleInputBlur}
             onCompositionStart={() => { isComposingRef.current = true; }}
@@ -470,11 +519,11 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
             role="listbox"
             id={listboxId}
             aria-label={label || 'Options'}
-            className="
-              absolute z-[9999] mt-1 w-full max-h-60 overflow-auto
+            className={`
+              absolute z-[9999] mt-1 ${dropdownClassName || 'w-full'} max-h-60 overflow-auto
               bg-white border border-gray-200 rounded-lg shadow-lg
               animate-dropdown-in
-            "
+            `}
           >
             <ul ref={listRef} className="py-1">
               {renderOptions()}
