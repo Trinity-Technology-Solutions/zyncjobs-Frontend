@@ -1,24 +1,27 @@
 import React, { useState, useRef } from 'react';
-import { Upload, Linkedin } from 'lucide-react';
+import { Upload, AlertCircle } from 'lucide-react';
+import { PDF_ACCEPT_ATTRIBUTE, validatePdfFile } from '../utils/pdfFileValidation';
 
 interface ResumeDropzoneProps {
   onFileUrlChange: (fileUrl: string | null, file?: File) => void;
   playgroundView?: boolean;
 }
 
-export const ResumeDropzone: React.FC<ResumeDropzoneProps> = ({ onFileUrlChange, playgroundView }) => {
+export const ResumeDropzone: React.FC<ResumeDropzoneProps> = ({ onFileUrlChange, playgroundView: _playgroundView }) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [activeTab, setActiveTab] = useState<'resume' | 'linkedin'>('resume');
+  const [fileError, setFileError] = useState<string>('');
   const dropHandledRef = useRef(0);
 
-  const handleFileUpload = (file: File) => {
-    const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/bmp', 'image/tiff',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword'];
-    const allowedExts = /\.(pdf|jpg|jpeg|png|webp|bmp|tiff|tif|docx|doc)$/i;
-    if (file && (allowedTypes.includes(file.type) || allowedExts.test(file.name))) {
-      const url = URL.createObjectURL(file);
-      onFileUrlChange(url, file);
+  const handleFileUpload = async (file: File) => {
+    const pdfCheck = await validatePdfFile(file, { maxBytes: 10 * 1024 * 1024 });
+    if (!pdfCheck.valid) {
+      setFileError(pdfCheck.error || 'Only valid PDF files are accepted.');
+      return;
     }
+    setFileError('');
+    const url = URL.createObjectURL(file);
+    onFileUrlChange(url, file);
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -26,12 +29,13 @@ export const ResumeDropzone: React.FC<ResumeDropzoneProps> = ({ onFileUrlChange,
     setIsDragOver(false);
     dropHandledRef.current = Date.now();
     const file = e.dataTransfer.files[0];
-    if (file) handleFileUpload(file);
+    if (file) void handleFileUpload(file);
   };
 
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) handleFileUpload(file);
+    e.target.value = '';
+    if (file) void handleFileUpload(file);
   };
 
   return (
@@ -82,10 +86,10 @@ export const ResumeDropzone: React.FC<ResumeDropzoneProps> = ({ onFileUrlChange,
           <p className="text-lg font-medium text-gray-900 mb-2">
             Drop your resume here or click to browse
           </p>
-          <p className="text-sm text-gray-500 mb-4">PDF, DOCX, JPG, PNG, WEBP files supported</p>
+          <p className="text-sm text-gray-500 mb-4">PDF files only (up to 10MB)</p>
           <input
             type="file"
-            accept=".pdf,.docx,.doc,.jpg,.jpeg,.png,.webp"
+            accept={PDF_ACCEPT_ATTRIBUTE}
             onChange={handleFileInput}
             className="hidden"
             id="resume-file-input"
@@ -165,7 +169,7 @@ export const ResumeDropzone: React.FC<ResumeDropzoneProps> = ({ onFileUrlChange,
             <p className="text-sm text-blue-800 font-medium mb-3">Upload your LinkedIn PDF here</p>
             <input
               type="file"
-              accept=".pdf,.docx,.doc,.jpg,.jpeg,.png,.webp"
+              accept={PDF_ACCEPT_ATTRIBUTE}
               onChange={handleFileInput}
               className="hidden"
               id="linkedin-file-input"
@@ -190,8 +194,15 @@ export const ResumeDropzone: React.FC<ResumeDropzoneProps> = ({ onFileUrlChange,
             <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
               <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
             </svg>
-            Open LinkedIn Profile →
+              Open LinkedIn Profile →
           </a>
+        </div>
+      )}
+
+      {fileError && (
+        <div role="alert" className="flex items-start gap-2 p-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm">
+          <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0 text-red-500" />
+          <span>{fileError}</span>
         </div>
       )}
     </div>

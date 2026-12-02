@@ -361,7 +361,7 @@ const ApplicationManagementPage: React.FC<ApplicationManagementPageProps> = ({ o
     try {
       const jobTitle = sessionStorage.getItem('selectedJobTitle') || 'job';
       const url = `${API_ENDPOINTS.APPLICATIONS}/job/${jobId}/bulk-download-resumes`;
-      const res = await fetch(url);
+      const res = await apiFetch(url);
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         alert(err.error || 'No resumes available to download.');

@@ -1,11 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Download, ExternalLink, RefreshCw } from 'lucide-react';
+import { X, Download, ExternalLink, RefreshCw, FileWarning } from 'lucide-react';
+import { apiFetch } from '../api/apiFetch';
 import {
   getResumeByApplicationId,
   getResumeByEmail,
   downloadResumeByApplicationId,
   downloadResumeFromUrl,
+  normalizeApiResumeUrl,
+  isApiResumeProxyUrl,
+  detectFetchedBlobMimeType,
 } from '../services/resumeService';
+
+type PreviewKind = 'pdf' | 'image' | 'html' | 'unsupported';
 
 function inferMimeType(url: string): string {
   const ext = url.split('?')[0].toLowerCase();
@@ -14,8 +20,18 @@ function inferMimeType(url: string): string {
   if (ext.endsWith('.doc')) return 'application/msword';
   if (ext.endsWith('.png')) return 'image/png';
   if (ext.endsWith('.jpg') || ext.endsWith('.jpeg')) return 'image/jpeg';
+  if (ext.endsWith('.webp')) return 'image/webp';
+  if (ext.endsWith('.html') || ext.endsWith('.htm')) return 'text/html';
   if (ext.endsWith('.txt')) return 'text/plain';
   return 'application/octet-stream';
+}
+
+function classifyPreviewKind(mimeType: string): PreviewKind {
+  const clean = mimeType.split(';')[0].trim().toLowerCase();
+  if (clean === 'application/pdf') return 'pdf';
+  if (clean.startsWith('image/')) return 'image';
+  if (clean === 'text/html' || clean === 'text/plain') return 'html';
+  return 'unsupported';
 }
 
 interface ResumeModalProps {
@@ -36,31 +52,39 @@ const ResumeModal: React.FC<ResumeModalProps> = ({
   candidateEmail,
 }) => {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [previewKind, setPreviewKind] = useState<PreviewKind>('pdf');
+  const [detectedMime, setDetectedMime] = useState<string>('');
   const [presignedUrl, setPresignedUrl] = useState<string | null>(null);
+  const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [candidateName, setCandidateName] = useState('');
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const prevBlobUrl = useRef<string | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    // Revoke previous blob URL to free memory
-    if (prevBlobUrl.current) {
+  const revokeCurrentBlob = () => {
+    if (prevBlobUrl.current && prevBlobUrl.current.startsWith('blob:')) {
       URL.revokeObjectURL(prevBlobUrl.current);
       prevBlobUrl.current = null;
     }
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    revokeCurrentBlob();
     setBlobUrl(null);
+    setPreviewKind('pdf');
+    setDetectedMime('');
     setPresignedUrl(null);
+    setDownloadUrl(null);
     setError(null);
     setCandidateName(directCandidateName || '');
-    fetchAndRenderResume();
-  }, [isOpen, applicationId, candidateEmail]);
+    void fetchAndRenderResume();
+  }, [isOpen, applicationId, candidateEmail, directResumeUrl]);
 
-  // Cleanup blob URL on unmount
   useEffect(() => {
     return () => {
-      if (prevBlobUrl.current) URL.revokeObjectURL(prevBlobUrl.current);
+      revokeCurrentBlob();
     };
   }, []);
 
@@ -70,25 +94,38 @@ const ResumeModal: React.FC<ResumeModalProps> = ({
 
     try {
       let rawUrl: string | null = null;
+      let resolvedDownloadUrl: string | null = null;
+      let accessDeniedError: string | null = null;
 
-      // Step 1: get presigned URL from backend (uploaded file for this application)
+      // Step 1: Resolve authorized proxy view URL by applicationId
       if (applicationId) {
         const result = await getResumeByApplicationId(applicationId);
         if (result.presignedUrl) {
           rawUrl = result.presignedUrl;
+          resolvedDownloadUrl = result.downloadUrl || null;
           if (result.candidateName) setCandidateName(prev => prev || result.candidateName!);
+        } else if (result.status === 401 || result.status === 403) {
+          accessDeniedError = result.error || 'You do not have permission to view this resume.';
         }
       }
 
-      // Step 2: direct S3/upload URL from application data (e.g. Quick Apply generated resume)
-      if (!rawUrl && directResumeUrl && directResumeUrl !== 'resume_from_quick_apply') {
-        rawUrl = directResumeUrl;
+      if (accessDeniedError) {
+        setError(accessDeniedError);
+        return;
       }
 
-      // Step 3: try by email (backend serve presigned)
+      // Step 2: Authenticated email proxy stream (preferred over raw external URL)
       if (!rawUrl && candidateEmail) {
         const result = await getResumeByEmail(candidateEmail);
-        if (result.presignedUrl) rawUrl = result.presignedUrl;
+        if (result.presignedUrl) {
+          rawUrl = result.presignedUrl;
+          resolvedDownloadUrl = result.downloadUrl || null;
+        }
+      }
+
+      // Step 3: Direct non-placeholder URL fallback when neither applicationId nor email proxy applies
+      if (!rawUrl && directResumeUrl && directResumeUrl !== 'resume_from_quick_apply') {
+        rawUrl = normalizeApiResumeUrl(directResumeUrl);
       }
 
       if (!rawUrl) {
@@ -96,35 +133,42 @@ const ResumeModal: React.FC<ResumeModalProps> = ({
         return;
       }
 
-      setPresignedUrl(rawUrl);
+      const targetUrl = normalizeApiResumeUrl(rawUrl);
+      setPresignedUrl(targetUrl);
+      setDownloadUrl(resolvedDownloadUrl ? normalizeApiResumeUrl(resolvedDownloadUrl) : targetUrl);
 
-      const doFetch = async (url: string) => {
-        try {
-          const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
-          if (!res.ok) throw new Error('fetch failed');
-          let contentType = res.headers.get('content-type') || '';
-          if (contentType === 'application/octet-stream' || !contentType) {
-            contentType = inferMimeType(url);
-          }
-          if (contentType.includes('text/plain') || contentType.includes('application/json')) {
-            const text = await res.text();
-            const blobUrl = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-            prevBlobUrl.current = blobUrl;
-            setBlobUrl(blobUrl);
-          } else {
-            const blob = await res.blob();
-            const finalBlob = blob.type === 'application/octet-stream' || !blob.type
-              ? new Blob([blob], { type: contentType })
-              : blob;
-            const blobUrl = URL.createObjectURL(finalBlob);
-            prevBlobUrl.current = blobUrl;
-            setBlobUrl(blobUrl);
-          }
-        } catch {
-          setBlobUrl(rawUrl);
-        }
-      };
-      await doFetch(rawUrl);
+      const res = isApiResumeProxyUrl(targetUrl)
+        ? await apiFetch(targetUrl)
+        : await fetch(targetUrl, { mode: 'cors', credentials: 'omit' });
+
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        setError(errBody.error || errBody.message || 'Unable to load resume preview.');
+        return;
+      }
+
+      const rawBlob = await res.blob();
+      if (!rawBlob || rawBlob.size === 0) {
+        setError('The stored resume file is empty or unavailable.');
+        return;
+      }
+
+      const headerType = res.headers.get('content-type') || '';
+      const inferred = inferMimeType(targetUrl);
+      const mimeType = await detectFetchedBlobMimeType(
+        rawBlob,
+        headerType && headerType !== 'application/octet-stream' ? headerType : inferred
+      );
+
+      setDetectedMime(mimeType);
+      const kind = classifyPreviewKind(mimeType);
+      setPreviewKind(kind);
+
+      const typedBlob = new Blob([rawBlob], { type: mimeType });
+      const nextBlobUrl = URL.createObjectURL(typedBlob);
+      revokeCurrentBlob();
+      prevBlobUrl.current = nextBlobUrl;
+      setBlobUrl(nextBlobUrl);
     } catch {
       setError('Failed to load resume. Please try downloading it instead.');
     } finally {
@@ -133,16 +177,17 @@ const ResumeModal: React.FC<ResumeModalProps> = ({
   };
 
   const handleDownload = async () => {
-    if (!presignedUrl) return;
+    const target = downloadUrl || presignedUrl;
+    if (!target) return;
     setDownloading(true);
     try {
       if (applicationId) {
-        await downloadResumeByApplicationId(applicationId, candidateName);
+        await downloadResumeByApplicationId(applicationId, candidateName || 'candidate');
       } else {
-        await downloadResumeFromUrl(presignedUrl, candidateName);
+        await downloadResumeFromUrl(target, candidateName || 'candidate');
       }
     } catch {
-      window.open(presignedUrl, '_blank');
+      setError('Download failed. Please check your permissions or try again.');
     } finally {
       setDownloading(false);
     }
@@ -201,14 +246,48 @@ const ResumeModal: React.FC<ResumeModalProps> = ({
             </div>
           )}
 
-          {!loading && !error && blobUrl && (
+          {!loading && !error && blobUrl && previewKind === 'pdf' && (
             <iframe
               key={blobUrl}
-              src={blobUrl}
+              src={`${blobUrl}#view=FitH`}
               title={`Resume - ${candidateName || 'Candidate'}`}
               className="w-full rounded-lg border border-gray-200 bg-gray-50"
               style={{ height: 'calc(92vh - 170px)', minHeight: '480px' }}
             />
+          )}
+
+          {!loading && !error && blobUrl && previewKind === 'image' && (
+            <div className="flex items-center justify-center bg-gray-50 rounded-lg border border-gray-200 p-4 overflow-auto" style={{ height: 'calc(92vh - 170px)', minHeight: '480px' }}>
+              <img
+                src={blobUrl}
+                alt={`Resume - ${candidateName || 'Candidate'}`}
+                className="max-w-full max-h-full object-contain"
+              />
+            </div>
+          )}
+
+          {!loading && !error && blobUrl && previewKind === 'html' && (
+            <iframe
+              key={blobUrl}
+              src={blobUrl}
+              sandbox=""
+              title={`Resume - ${candidateName || 'Candidate'}`}
+              className="w-full rounded-lg border border-gray-200 bg-white"
+              style={{ height: 'calc(92vh - 170px)', minHeight: '480px' }}
+            />
+          )}
+
+          {!loading && !error && blobUrl && previewKind === 'unsupported' && (
+            <div className="flex flex-col items-center justify-center h-64 gap-3 bg-amber-50 rounded-xl p-6 border border-amber-200">
+              <FileWarning className="w-10 h-10 text-amber-600" />
+              <p className="font-semibold text-gray-800 text-center">
+                Inline preview is only available for PDF resumes
+              </p>
+              <p className="text-sm text-gray-600 text-center max-w-md">
+                This candidate&apos;s stored resume appears to be a legacy non-PDF document
+                {detectedMime ? ` (${detectedMime})` : ''}. Use the Download button below to view it safely.
+              </p>
+            </div>
           )}
 
           {!loading && !error && !blobUrl && (
@@ -226,13 +305,15 @@ const ResumeModal: React.FC<ResumeModalProps> = ({
         <div className="flex items-center gap-3 px-6 py-4 border-t border-gray-200 justify-end flex-shrink-0">
           {presignedUrl && (
             <>
-              <button
-                onClick={() => window.open(blobUrl || presignedUrl!, '_blank')}
-                className="flex items-center gap-2 border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors text-sm"
-              >
-                <ExternalLink className="w-4 h-4" />
-                Open in new tab
-              </button>
+              {blobUrl && previewKind !== 'unsupported' && (
+                <button
+                  onClick={() => window.open(blobUrl, '_blank', 'noopener,noreferrer')}
+                  className="flex items-center gap-2 border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors text-sm"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  Open in new tab
+                </button>
+              )}
 
               <button
                 onClick={handleDownload}

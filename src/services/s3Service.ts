@@ -1,5 +1,6 @@
 import { API_ENDPOINTS } from '../config/env';
 import { tokenStorage } from '../utils/tokenStorage';
+import { validatePdfFile } from '../utils/pdfFileValidation';
 
 // Fix SSL error caused by dotted bucket names (e.g. zyncjobs.com.s3.amazonaws.com).
 // AWS wildcard cert *.s3.amazonaws.com doesn't cover dots-in-bucket virtual-hosted URLs.
@@ -42,6 +43,11 @@ export class S3Service {
 
   static async uploadResumeToS3(file: File): Promise<S3UploadResponse> {
     try {
+      const pdfCheck = await validatePdfFile(file, { maxBytes: 10 * 1024 * 1024 });
+      if (!pdfCheck.valid) {
+        return { success: false, error: pdfCheck.error || 'Only valid PDF files are accepted.' };
+      }
+
       const formData = new FormData();
       formData.append('resume', file);
 

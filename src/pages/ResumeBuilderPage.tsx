@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 
 import TemplateSelection from '../components/resume-builder/TemplateSelection';
+import { PDF_ACCEPT_ATTRIBUTE, validatePdfFile } from '../utils/pdfFileValidation';
 import PersonalInfoStep from '../components/resume-builder/PersonalInfoStep';
 import SummaryStep from '../components/resume-builder/SummaryStep';
 import ExperienceStep from '../components/resume-builder/ExperienceStep';
@@ -38,7 +39,6 @@ import {
   formatEducationSubtitle,
   formatEducationDegreeLabel,
   formatEducationMeta,
-  formatEducationDateGrade,
   formatGrade,
 } from '../utils/educationFormatter';
 import { prepareResumeContent } from '../utils/prepareResumeContent';
@@ -168,7 +168,7 @@ export default function ResumeBuilderPage({ onNavigate, user }: Props) {
   const [submitError, setSubmitError] = useState('');
   const [jobSearch, setJobSearch] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { data, update, updatePersonalInfo, touchSave, toggleSection, undo, redo, canUndo, canRedo, pushHistory } = useResumeStore();
+  const { data, update, touchSave, toggleSection, undo, redo, canUndo, canRedo, pushHistory } = useResumeStore();
   const completeness = [!!data.summary, data.experience.length > 0, data.skills.length > 0, data.education.length > 0].filter(Boolean).length;
 
   const { lastSaved: _ls, ...dataWithoutLastSaved } = data;
@@ -514,13 +514,16 @@ export default function ResumeBuilderPage({ onNavigate, user }: Props) {
         } catch { /* profile save is best-effort */ }
       }
 
-      // 2. Generate & upload HTML resume so employer can view it
+      // 2. Generate & upload PDF resume so employer can view it cleanly
       let resumeUrl = 'resume_from_quick_apply';
       try {
         const { S3Service } = await import('../services/s3Service');
-        const html = buildResumeHTML(data);
-        const blob = new Blob([html], { type: 'text/html' });
-        const file = new File([blob], `${data.personalInfo.name || 'resume'}.html`, { type: 'text/html' });
+        const { pdf } = await import('@react-pdf/renderer');
+        const { default: ResumePDFDocument } = await import('../components/resume-builder/ResumePDFDocument');
+        const exportData = prepareResumeContent(data);
+        const blob = await pdf(<ResumePDFDocument data={exportData} />).toBlob();
+        const safeBaseName = (data.personalInfo.name || 'resume').replace(/[^a-zA-Z0-9_\- ]/g, '').trim() || 'resume';
+        const file = new File([blob], `${safeBaseName}.pdf`, { type: 'application/pdf' });
         const uploadRes = await S3Service.uploadResumeToS3(file);
         if (uploadRes.success && uploadRes.fileUrl) {
           resumeUrl = uploadRes.fileUrl;
@@ -606,24 +609,10 @@ export default function ResumeBuilderPage({ onNavigate, user }: Props) {
   };
 
   const processResumeFile = async (file: File) => {
-    if (file.size < 100) {
-      window.dispatchEvent(new CustomEvent('zync:alert', { detail: { message: 'The uploaded resume is empty. Please upload a valid resume.' } }));
+    const pdfCheck = await validatePdfFile(file, { maxBytes: 5 * 1024 * 1024 });
+    if (!pdfCheck.valid) {
+      window.dispatchEvent(new CustomEvent('zync:alert', { detail: { message: pdfCheck.error || 'Invalid or corrupted resume file. Please upload a valid PDF.' } }));
       return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      window.dispatchEvent(new CustomEvent('zync:alert', { detail: { message: 'File size exceeds the maximum allowed limit of 5 MB.' } }));
-      return;
-    }
-    const extension = `.${file.name.split('.').pop()?.toLowerCase() || ''}`;
-    const isPdf = file.type === 'application/pdf' || extension === '.pdf';
-    if (isPdf) {
-      const buf = await file.slice(0, 5).arrayBuffer();
-      const header = new Uint8Array(buf);
-      const isPdfHeader = header[0] === 0x25 && header[1] === 0x50 && header[2] === 0x44 && header[3] === 0x46 && header[4] === 0x2D;
-      if (!isPdfHeader) {
-        window.dispatchEvent(new CustomEvent('zync:alert', { detail: { message: 'Invalid or corrupted resume file. Please upload a valid PDF.' } }));
-        return;
-      }
     }
     setImportLoading(true);
     try {
@@ -809,7 +798,8 @@ export default function ResumeBuilderPage({ onNavigate, user }: Props) {
   const downloadDOCX = async () => {
     setPdfLoading(true);
     try {
-      const name = (data.personalInfo?.name || '').trim() || 'Resume';
+      const exportData = prepareResumeContent(data);
+      const name = (exportData.personalInfo?.name || '').trim() || 'Resume';
       const { Document, Packer, Paragraph, TextRun, AlignmentType, BorderStyle } = await import('docx');
       const n = exportData.personalInfo;
       const hidden = exportData.hiddenSections || [];
@@ -1226,7 +1216,7 @@ export default function ResumeBuilderPage({ onNavigate, user }: Props) {
   return (
     <>
       {/* Hidden file input for import */}
-      <input ref={fileInputRef} type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" className="hidden" onChange={handleFileImport} />
+      <input ref={fileInputRef} type="file" accept={PDF_ACCEPT_ATTRIBUTE} className="hidden" onChange={handleFileImport} />
 
       {/* â”€â”€ AI Suggestions Panel (Grammarly-like) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {showSuggestions && (
