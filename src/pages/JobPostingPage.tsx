@@ -16,6 +16,7 @@ import AutocompleteCombobox from '../components/AutocompleteCombobox';
 import { useJobTitles } from '../utils/jobTitlesData';
 import { importJobSkills } from '../utils/importedJobSkills';
 import { FRESHER_EXPERIENCE, isFresherExperience, mentionsFresherEligibility } from '../utils/jobExperience';
+import { CURRENCIES, DEFAULT_CURRENCY_CODE, getCurrencyByCode, normalizeCurrencyCode } from '../utils/currencyUtils';
 
 
 interface JobPostingPageProps {
@@ -100,12 +101,17 @@ const parseSalaryNumber = (value: string): number => {
 };
 
 // Format a salary for display only — never used for validation.
-// Small values (e.g. 800) stay exact; large values are abbreviated with K / L / Cr.
-const formatSalary = (value: string): string => {
+// Small values (e.g. 800) stay exact; INR uses K/L/Cr and other currencies use K/M.
+const formatSalary = (value: string, currencyCode: string = DEFAULT_CURRENCY_CODE): string => {
   const num = parseSalaryNumber(value);
   if (num <= 0) return value;
-  if (num >= 10000000) return `${(num / 10000000).toFixed(num % 10000000 === 0 ? 0 : 1)}Cr`;
-  if (num >= 100000) return `${(num / 100000).toFixed(num % 100000 === 0 ? 0 : 1)}L`;
+  if (normalizeCurrencyCode(currencyCode) === 'INR') {
+    if (num >= 10000000) return `${(num / 10000000).toFixed(num % 10000000 === 0 ? 0 : 1)}Cr`;
+    if (num >= 100000) return `${(num / 100000).toFixed(num % 100000 === 0 ? 0 : 1)}L`;
+    if (num >= 1000) return `${(num / 1000).toFixed(num % 1000 === 0 ? 0 : 1)}K`;
+    return `${num}`;
+  }
+  if (num >= 1000000) return `${(num / 1000000).toFixed(num % 1000000 === 0 ? 0 : 1)}M`;
   if (num >= 1000) return `${(num / 1000).toFixed(num % 1000 === 0 ? 0 : 1)}K`;
   return `${num}`;
 };
@@ -113,8 +119,10 @@ const formatSalary = (value: string): string => {
 const getJobPay = ({ payType, minSalary, maxSalary, currency, payRate }: JobData) => {
   const min = parseSalaryNumber(minSalary);
   const max = parseSalaryNumber(maxSalary);
-  const prefix = currency === 'INR' ? '₹' : `${currency} `;
-  const amount = (value: string) => `${prefix}${formatSalary(value)}`;
+  const normalizedCurrency = normalizeCurrencyCode(currency);
+  const currencyInfo = getCurrencyByCode(normalizedCurrency);
+  const prefix = currencyInfo.symbol !== currencyInfo.code ? currencyInfo.symbol : `${currencyInfo.code} `;
+  const amount = (value: string) => `${prefix}${formatSalary(value, normalizedCurrency)}`;
   if (payType === 'Exact amount' && min > 0) return { min, max: min, label: `${amount(minSalary)} ${payRate}` };
   if (payType === 'Starting amount' && min > 0) return { min, max: 0, label: `From ${amount(minSalary)} ${payRate}` };
   if (payType === 'Maximum amount' && max > 0) return { min: 0, max, label: `Up to ${amount(maxSalary)} ${payRate}` };
@@ -162,6 +170,7 @@ const JobPostingPage: React.FC<JobPostingPageProps> = ({ onNavigate, user, mode 
   };
 
   const [jobData, setJobData] = useState<JobData>(() => {
+    const editCurrency = editJob?.currency || (editJob?.salary && typeof editJob.salary === 'object' ? editJob.salary.currency : '');
     const initial: JobData = {
     jobTitle: editJob?.jobTitle || editJob?.title || parsedData?.jobTitle || '',
     locationType: editJob?.locationType || (() => {
@@ -290,7 +299,7 @@ const JobPostingPage: React.FC<JobPostingPageProps> = ({ onNavigate, user, mode 
     minSalary: getSalaryMin(editJob) || (parsedData?.minSalary && parseInt(parsedData.minSalary) > 0 ? parsedData.minSalary : ''),
     maxSalary: getSalaryMax(editJob) || (parsedData?.maxSalary && parseInt(parsedData.maxSalary) > 0 ? parsedData.maxSalary : ''),
     payRate: editJob?.salary?.period === 'monthly' ? 'per month' : editJob?.salary?.period === 'hourly' ? 'per hour' : parsedData?.payRate || 'per year',
-    currency: parsedData?.currency || 'INR',
+    currency: normalizeCurrencyCode(editCurrency || parsedData?.currency, DEFAULT_CURRENCY_CODE),
     benefits: editJob?.benefits || parsedData?.benefits || [],
     jobDescription: (() => {
       const stripHtml = (html: string) =>
@@ -319,7 +328,7 @@ const JobPostingPage: React.FC<JobPostingPageProps> = ({ onNavigate, user, mode 
     companyTagline: editJob?.companyTagline || editJob?.tagline || parsedData?.tagline || parsedData?.companyTagline || (() => { try { const u = JSON.parse(localStorage.getItem('user') || '{}'); return u.tagline || ''; } catch { return ''; } })() || (user?.tagline || ''),
     jobHeaderImage: editJob?.jobHeaderImage || ''
     };
-    return {
+    const merged: JobData = {
       ...initial,
       ...(editJob?.postingDetails && typeof editJob.postingDetails === 'object' ? editJob.postingDetails : {}),
       ...(storedDraft?.jobData && typeof storedDraft.jobData === 'object' ? storedDraft.jobData : {}),
@@ -335,6 +344,7 @@ const JobPostingPage: React.FC<JobPostingPageProps> = ({ onNavigate, user, mode 
         nationalityRestriction: initial.nationalityRestriction,
         skills: initial.skills,
         goodToHaveSkills: initial.goodToHaveSkills,
+        currency: initial.currency,
         ...(parsedData?.educationLevel && { educationLevel: initial.educationLevel }),
       }),
       ...(replaceDraftPay && {
@@ -345,6 +355,12 @@ const JobPostingPage: React.FC<JobPostingPageProps> = ({ onNavigate, user, mode 
         payRate: initial.payRate,
       }),
     };
+    if (isEditMode && editCurrency && !storedDraft?.jobData?.currency) {
+      merged.currency = normalizeCurrencyCode(editCurrency, DEFAULT_CURRENCY_CODE);
+    } else {
+      merged.currency = normalizeCurrencyCode(merged.currency, DEFAULT_CURRENCY_CODE);
+    }
+    return merged;
   });
   const hasImportedDescription = Boolean(jobData.importedDescription || parsedData?.jobDescription || savedImportId);
 
@@ -534,7 +550,7 @@ const JobPostingPage: React.FC<JobPostingPageProps> = ({ onNavigate, user, mode 
         goodToHaveSkills: jobData.goodToHaveSkills,
         salaryMin: parseSalaryNumber(jobData.minSalary),
         salaryMax: jobData.payType === 'Exact amount' ? parseSalaryNumber(jobData.minSalary) : parseSalaryNumber(jobData.maxSalary),
-        currency: jobData.currency,
+        currency: normalizeCurrencyCode(jobData.currency),
         payRate: jobData.payRate,
         payType: jobData.payType,
         jobCategory: jobData.jobCategory,
@@ -544,7 +560,10 @@ const JobPostingPage: React.FC<JobPostingPageProps> = ({ onNavigate, user, mode 
         urgentNote: jobData.urgentNote,
         nationalityRestriction: jobData.nationalityRestriction,
         jobHeaderImage: jobData.jobHeaderImage,
-        postingDetails: jobData,
+        postingDetails: {
+          ...jobData,
+          currency: normalizeCurrencyCode(jobData.currency),
+        },
       };
 
       autoSaveRequest.current = apiFetch(`${API_ENDPOINTS.JOBS}/${editJobId}`, {
@@ -2477,11 +2496,42 @@ Submit your application using the application options on this listing.`;
               />
             </div>
             
-            <div className="w-28">
-              <label className="block text-gray-600 text-sm mb-2">Currency</label>
-              <div className="w-full border border-gray-300 rounded-lg px-3 py-2 bg-gray-50 text-gray-700 font-medium">
-                ₹ INR
-              </div>
+            <div className="w-40 sm:w-44 flex-shrink-0">
+              <AutocompleteCombobox
+                id="job-currency"
+                label="Currency"
+                value={normalizeCurrencyCode(jobData.currency)}
+                selectedLabel={(() => {
+                  const current = getCurrencyByCode(normalizeCurrencyCode(jobData.currency));
+                  return current.symbol !== current.code ? `${current.symbol} ${current.code}` : current.code;
+                })()}
+                onChange={(val) => updateJobData('currency', normalizeCurrencyCode(val))}
+                options={CURRENCIES.map((c) => ({
+                  value: c.code,
+                  label: `${c.symbol !== c.code ? `${c.symbol} ` : ''}${c.code} — ${c.name} (${c.country})`,
+                }))}
+                renderOption={(opt, isSelected) => {
+                  const c = getCurrencyByCode(opt.value);
+                  return (
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <span className="inline-flex items-center justify-center min-w-[2.25rem] px-1.5 py-0.5 rounded bg-gray-100 text-gray-800 text-xs font-semibold flex-shrink-0">
+                        {c.symbol}
+                      </span>
+                      <span className={`text-sm font-semibold flex-shrink-0 ${isSelected ? 'text-blue-700' : 'text-gray-900'}`}>
+                        {c.code}
+                      </span>
+                      <span className="text-sm text-gray-600 whitespace-normal leading-snug">
+                        {c.name}
+                      </span>
+                    </div>
+                  );
+                }}
+                placeholder="Select currency"
+                maxOptions={CURRENCIES.length}
+                openOnFocus
+                preserveValueOnSearch
+                dropdownClassName="left-0 w-72 sm:w-80 max-w-[calc(100vw-3rem)]"
+              />
             </div>
             
             {jobData.payType !== 'Maximum amount' && (
@@ -2491,14 +2541,14 @@ Submit your application using the application options on this listing.`;
                 </label>
                 <input
                   type="text"
-                  value={salaryFocused === 'min' ? jobData.minSalary : (jobData.minSalary ? formatSalary(jobData.minSalary) : '')}
+                  value={salaryFocused === 'min' ? jobData.minSalary : (jobData.minSalary ? formatSalary(jobData.minSalary, jobData.currency) : '')}
                   onFocus={() => setSalaryFocused('min')}
                   onChange={(e) => {
                     updateJobData('minSalary', e.target.value.replace(/[^0-9.,kKcClLrR\s]/g, ''));
                     setSalaryModified(true);
                   }}
                   onBlur={() => setSalaryFocused(null)}
-                  placeholder="e.g. 5L or 500000"
+                  placeholder={normalizeCurrencyCode(jobData.currency) === 'INR' ? 'e.g. 5L or 500000' : 'e.g. 50K or 50000'}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
@@ -2517,14 +2567,14 @@ Submit your application using the application options on this listing.`;
                 </label>
                 <input
                   type="text"
-                  value={salaryFocused === 'max' ? jobData.maxSalary : (jobData.maxSalary ? formatSalary(jobData.maxSalary) : '')}
+                  value={salaryFocused === 'max' ? jobData.maxSalary : (jobData.maxSalary ? formatSalary(jobData.maxSalary, jobData.currency) : '')}
                   onFocus={() => setSalaryFocused('max')}
                   onChange={(e) => {
                     updateJobData('maxSalary', e.target.value.replace(/[^0-9.,kKcClLrR\s]/g, ''));
                     setSalaryModified(true);
                   }}
                   onBlur={() => setSalaryFocused(null)}
-                  placeholder="e.g. 8L or 800000"
+                  placeholder={normalizeCurrencyCode(jobData.currency) === 'INR' ? 'e.g. 8L or 800000' : 'e.g. 80K or 80000'}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
@@ -3569,12 +3619,12 @@ Submit your application using the application options on this listing.`;
         salary: {
           min: jobPay.min,
           max: jobPay.max,
-          currency: jobData.currency,
+          currency: normalizeCurrencyCode(jobData.currency),
           period: jobData.payRate === 'per year' ? 'yearly' : jobData.payRate === 'per month' ? 'monthly' : 'hourly'
         },
         salaryMin: jobPay.min,
         salaryMax: jobPay.max,
-        currency: jobData.currency,
+        currency: normalizeCurrencyCode(jobData.currency),
         payRate: jobData.payRate,
         payType: jobData.payType
       }),
@@ -3596,7 +3646,10 @@ Submit your application using the application options on this listing.`;
       urgentNote: jobData.urgentNote?.trim() || '',
       nationalityRestriction: jobData.nationalityRestriction || '',
       jobHeaderImage: finalBannerImage,
-      postingDetails: jobData
+      postingDetails: {
+        ...jobData,
+        currency: normalizeCurrencyCode(jobData.currency),
+      }
     };
     
     console.log('Posting job for user:', user.email);

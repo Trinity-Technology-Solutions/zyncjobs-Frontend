@@ -9,22 +9,8 @@ import { getJobBenefitItems, getJobDescriptionSections, localizeApplyInstruction
 import { FRESHER_EXPERIENCE, isFresherExperience } from '../utils/jobExperience';
 import Notification from '../components/Notification';
 
-const fmtNum = (n: number): string => {
-  if (n >= 10000000) return `${(n / 10000000).toFixed(n % 10000000 === 0 ? 0 : 1)}Cr`;
-  if (n >= 100000) return `${(n / 100000).toFixed(n % 100000 === 0 ? 0 : 1)}L`;
-  if (n >= 1000) return `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}K`;
-  return n.toString();
-};
-
-const CURRENCY_SYMBOLS: Record<string, string> = {
-  INR: '₹', USD: '$', AED: 'د.إ', SAR: 'ر.س', OMR: 'ر.ع',
-  QAR: 'ر.ق', KWD: 'د.ك', BHD: '.د.ب', GBP: '£', EUR: '€',
-  CAD: 'C$', AUD: 'A$', SGD: 'S$', MYR: 'RM'
-};
-
 const formatSalaryDisplay = (job: any): string => {
   const code = job.currency || job.salary?.currency || 'USD';
-  const sym = CURRENCY_SYMBOLS[code] || code;
   // salary object from DB: { min, max, currency, period }
   if (job.salary && typeof job.salary === 'object' && (job.salary.min || job.salary.max)) {
     const s = formatSalary(job.salary, code);
@@ -33,9 +19,10 @@ const formatSalaryDisplay = (job: any): string => {
   // flat salaryMin/salaryMax fields
   const min = Number(job.salaryMin) || 0;
   const max = Number(job.salaryMax) || 0;
-  if (min && max) return `${sym}${fmtNum(min)} - ${sym}${fmtNum(max)}`;
-  if (min) return `${sym}${fmtNum(min)}+`;
-  if (max) return `Up to ${sym}${fmtNum(max)}`;
+  if (min || max) {
+    const formatted = formatSalary({ min, max, currency: code }, code);
+    if (formatted) return formatted;
+  }
   return 'Salary not disclosed';
 };
 

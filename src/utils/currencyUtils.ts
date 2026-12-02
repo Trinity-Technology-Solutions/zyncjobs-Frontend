@@ -68,8 +68,27 @@ export const CURRENCIES: Currency[] = [
   { code: 'NZD', symbol: 'NZ$',  name: 'New Zealand Dollar',   country: 'New Zealand' },
 ];
 
-export const getCurrencyByCode = (code: string): Currency =>
-  CURRENCIES.find(c => c.code === code) || { code, symbol: code, name: code, country: '' };
+export const DEFAULT_CURRENCY_CODE = 'INR';
+
+export const isSupportedCurrencyCode = (code?: string | null): boolean => {
+  if (!code || typeof code !== 'string') return false;
+  const normalized = code.trim().toUpperCase();
+  return CURRENCIES.some(c => c.code === normalized);
+};
+
+export const normalizeCurrencyCode = (
+  code?: string | null,
+  fallback: string = DEFAULT_CURRENCY_CODE
+): string => {
+  if (!code || typeof code !== 'string') return fallback;
+  const normalized = code.trim().toUpperCase();
+  return CURRENCIES.some(c => c.code === normalized) ? normalized : fallback;
+};
+
+export const getCurrencyByCode = (code: string): Currency => {
+  const normalized = typeof code === 'string' ? code.trim().toUpperCase() : code;
+  return CURRENCIES.find(c => c.code === normalized) || { code: normalized || DEFAULT_CURRENCY_CODE, symbol: normalized || DEFAULT_CURRENCY_CODE, name: normalized || DEFAULT_CURRENCY_CODE, country: '' };
+};
 
 export const getCurrencyByCountry = (country: string): Currency => {
   const match = CURRENCIES.find(c =>

@@ -8,6 +8,7 @@ import { extractFixedJobSalary } from '../utils/jobSalary';
 import { extractJobWorkAuthorization } from '../utils/jobWorkAuthorization';
 import { importJobSkills } from '../utils/importedJobSkills';
 import { FRESHER_EXPERIENCE, isFresherExperience, mentionsFresherEligibility } from '../utils/jobExperience';
+import { CURRENCIES as SUPPORTED_CURRENCY_LIST, normalizeCurrencyCode } from '../utils/currencyUtils';
 
 interface JobParsingPageProps {
   onNavigate: (page: string, data?: any) => void;
@@ -217,7 +218,7 @@ const JobParsingPage: React.FC<JobParsingPageProps> = ({ onNavigate }) => {
       list.includes(v as T) ? (v as T) : '';
 
     const JOB_TYPES = ['Full-time', 'Part-time', 'Contract', 'Internship'];
-    const CURRENCIES = ['INR', 'USD', 'AED', 'OMR', 'QAR', 'SAR', 'KWD', 'EUR', 'GBP'];
+    const CURRENCIES = SUPPORTED_CURRENCY_LIST.map((c) => c.code);
     const JOB_CATEGORIES = ['Information Technology', 'Software Development', 'Data Science & Analytics', 'Sales & Marketing', 'Finance & Accounting', 'Human Resources', 'Operations', 'Customer Service', 'Healthcare', 'Engineering', 'Education', 'Legal', 'Manufacturing', 'Retail', 'Construction', 'Hospitality & Tourism', 'Media & Communications', 'Logistics & Supply Chain', 'Real Estate', 'Oil & Gas', 'Telecommunications', 'Banking & Insurance', 'Other'];
 
     const rawJobType = ai.jobType ? (Array.isArray(ai.jobType) ? ai.jobType : [ai.jobType]) : extractJobType(description);
@@ -257,7 +258,7 @@ const JobParsingPage: React.FC<JobParsingPageProps> = ({ onNavigate }) => {
       skills:           requiredSkills,
       minSalary:        fixedSalary?.min || strictAmount(ai.minSalary || regex.minSalary || salary.min),
       maxSalary:        fixedSalary ? '' : strictAmount(ai.maxSalary || regex.maxSalary || salary.max),
-      currency:         strictEnum(fixedSalary?.currency || ai.currency || regex.currency || salary.currency, CURRENCIES),
+      currency:         strictEnum(normalizeCurrencyCode(fixedSalary?.currency || ai.currency || ((regex.minSalary || regex.maxSalary) ? regex.currency : '') || salary.currency, ''), CURRENCIES),
       payRate:          fixedSalary?.payRate || strictEnum(ai.payRate, ['per year', 'per month', 'per hour']) || salary.payRate,
       payType:          fixedSalary?.payType || strictEnum(ai.payType, ['Exact amount', 'Range', 'Starting amount', 'Maximum amount']) || ('payType' in salary ? salary.payType : undefined),
       jobImportId:      String(Date.now()),
