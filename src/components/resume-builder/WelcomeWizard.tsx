@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { PenLine, Upload, Sparkles, X, GraduationCap, ClipboardList, RefreshCw, Briefcase, Crown } from 'lucide-react';
+import React from 'react';
+import { PenLine, Upload, Sparkles, GraduationCap, ClipboardList, RefreshCw, Briefcase, Crown } from 'lucide-react';
 
 interface Props {
   goal: string;
@@ -73,7 +73,7 @@ export default function WelcomeWizard({ goal, role, step, onSetGoal, onSetRole, 
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-gray-900">Upload Resume</p>
-                  <p className="text-xs text-gray-500">Import from a PDF or DOCX — AI extracts everything</p>
+                  <p className="text-xs text-gray-500">Import from a PDF — AI extracts everything</p>
                 </div>
               </button>
               <button onClick={() => { onStart('linkedin'); onSetStep(1); }}

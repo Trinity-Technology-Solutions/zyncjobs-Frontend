@@ -19,6 +19,7 @@ import BackButton from "../components/BackButton";
 import ProfilePhotoEditor from "../components/ProfilePhotoEditor";
 import { tokenStorage } from "../utils/tokenStorage";
 import { S3Service } from "../services/s3Service";
+import { validatePdfFile, PDF_ACCEPT_ATTRIBUTE } from "../utils/pdfFileValidation";
 import { updateUserInStorage } from "../utils/userStorage";
 import { useSavedJobsStore } from "../store/useSavedJobsStore";
 import { computeMatchBreakdown } from "../utils/matchScore";
@@ -36,22 +37,13 @@ import {
   SkillsDisplay,
   LanguagesDisplay,
   CareerPreferencesDisplay,
-  FormField,
-  MonthYearPicker,
-  YearSelect,
   UrlInput,
-  isValidUrl,
   validateUrlField,
-  isValidYear,
-  isValidPercentage,
-  isValidPhone,
-  validateDateRange,
 } from "../components/ProfileDisplayHelpers";
 import ProfileVisibilityToggle from "../components/ProfileVisibilityToggle";
 import CoverPhotoCropModal from "../components/CoverPhotoCropModal";
 import { AIFeatureLoader } from "../components/AIProgressLoader";
 import ConfirmDialog from "../components/ConfirmDialog";
-import { readPdf } from "../lib/parse-resume-from-pdf/read-pdf";
 import AutocompleteCombobox from "../components/AutocompleteCombobox";
 
 interface CandidateDashboardPageProps {
@@ -180,8 +172,8 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
     message: string;
     isVisible: boolean;
   }>({ type: "success", message: "", isVisible: false });
-  const [showNotifTooltip, setShowNotifTooltip] = useState(true);
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [, setShowNotifTooltip] = useState(true);
+  const [, setNotifications] = useState<any[]>([]);
   const [activityData, setActivityData] = useState<any>(null);
   const [loadingActivity, setLoadingActivity] = useState(false);
   const [showPhotoEditor, setShowPhotoEditor] = useState(false);
@@ -210,19 +202,18 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
   const fetchSavedJobs = useSavedJobsStore(s => s.fetchSavedJobs);
   const [myAssessments, setMyAssessments] = useState<any[]>([]);
   const [colleges, setColleges] = useState<any[]>([]);
-  const [collegeSearch, setCollegeSearch] = useState("");
+  const [, setCollegeSearch] = useState("");
   const [showCollegeDropdown, setShowCollegeDropdown] = useState(false);
   const [locations, setLocations] = useState<any[]>([]);
-  const [skills, setSkills] = useState<any[]>([]);
+  const [, setSkills] = useState<any[]>([]);
   const [jobTitles, setJobTitles] = useState<any[]>([]);
   const [showLocationDropdown, setShowLocationDropdown] = useState(false);
-  const [prefLocInput, setPrefLocInput] = useState("");
   const [careerPrefLocInput, setCareerPrefLocInput] = useState("");
   const [showJobTitleDropdown, setShowJobTitleDropdown] = useState(false);
   const [selectedConversation, setSelectedConversation] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [chatMessage, setChatMessage] = useState("");
-  const [loadingChats, setLoadingChats] = useState(false);
+  const [loadingChats] = useState(false);
   const [activeQuickAction, setActiveQuickAction] = useState<string | null>(
     null,
   );
@@ -484,7 +475,6 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
       if (userData) {
         try {
           const parsedUser = typeof userData === 'object' ? userData : JSON.parse(userData);
-          let finalUser = parsedUser;
           // Fetch fresh data from database
           try {
             let profileData: any = null;
@@ -999,6 +989,10 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
   };
 
   const parseResumeFileAndMerge = async (file: File, currentUser: any): Promise<any> => {
+    const pdfCheck = await validatePdfFile(file, { maxBytes: 5 * 1024 * 1024 });
+    if (!pdfCheck.valid) {
+      return {};
+    }
     const formData = new FormData();
     formData.append('resume', file);
     let p: any = null;
@@ -1063,12 +1057,6 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
       educationCollege: eduSplit.educationCollege || (old.educationCollege || {}),
       educationClass12: eduSplit.educationClass12 || (old.educationClass12 || {}),
       educationClass10: eduSplit.educationClass10 || (old.educationClass10 || {}),
-      projects: Array.isArray(p.projects) && p.projects.length > 0
-        ? p.projects.map((pr: any) => ({
-            projectName: pr.name || pr.projectName || '',
-            description: pr.description || (Array.isArray(pr.descriptions) ? pr.descriptions.join(' ') : '') || '',
-          }))
-        : (old.projects || []),
       ...mapParsedSections(p, old),
     };
   };
@@ -3365,15 +3353,17 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                         <input
                           type="file"
                           id="resume-update"
-                          accept=".doc,.docx,.rtf,.pdf,.jpg,.jpeg,.png,.webp"
+                          accept={PDF_ACCEPT_ATTRIBUTE}
                           className="hidden"
                           onChange={async (e) => {
                             const file = e.target.files?.[0];
+                            e.target.value = "";
                             if (!file) return;
-                            if (file.size > 2 * 1024 * 1024) {
+                            const pdfCheck = await validatePdfFile(file, { maxBytes: 2 * 1024 * 1024 });
+                            if (!pdfCheck.valid) {
                               setNotification({
                                 type: "error",
-                                message: "File size must be less than 2MB",
+                                message: pdfCheck.error || "Please upload a valid PDF file (max 2MB).",
                                 isVisible: true,
                               });
                               return;
@@ -3504,15 +3494,17 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                       <input
                         type="file"
                         id="resume-upload"
-                        accept=".doc,.docx,.rtf,.pdf,.jpg,.jpeg,.png,.webp"
+                        accept={PDF_ACCEPT_ATTRIBUTE}
                         className="hidden"
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
+                          e.target.value = "";
                           if (!file) return;
-                          if (file.size > 2 * 1024 * 1024) {
+                          const pdfCheck = await validatePdfFile(file, { maxBytes: 2 * 1024 * 1024 });
+                          if (!pdfCheck.valid) {
                             setNotification({
                               type: "error",
-                              message: "File size must be less than 2MB",
+                              message: pdfCheck.error || "Please upload a valid PDF file (max 2MB).",
                               isVisible: true,
                             });
                             return;
@@ -3604,7 +3596,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                         Upload resume
                       </button>
                       <p className="text-[#64748b] text-xs mt-2 font-medium">
-                        Supported formats: doc, docx, rtf, pdf, up to 2MB
+                        Supported format: PDF only, up to 2MB
                       </p>
                     </div>
                   )}
@@ -4031,18 +4023,24 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                   }`}
                   onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setResumePopupDragOver(true); }}
                   onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); setResumePopupDragOver(false); }}
-                  onDrop={(e) => {
+                  onDrop={async (e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     setResumePopupDragOver(false);
                     dropHandledRef.current = Date.now();
                     const file = e.dataTransfer.files?.[0];
                     if (file) {
+                      const pdfCheck = await validatePdfFile(file, { maxBytes: 5 * 1024 * 1024 });
+                      if (!pdfCheck.valid) {
+                        setResumePopupFile(null);
+                        setResumePopupError(pdfCheck.error || "Only valid PDF files up to 5MB are accepted.");
+                        return;
+                      }
                       setResumePopupFile(file);
                       setResumePopupError("");
                     }
                   }}
-                  onClick={(e) => {
+                  onClick={() => {
                     if (Date.now() - dropHandledRef.current < 100) return;
                     document.getElementById('resume-popup-input')?.click();
                   }}
@@ -4052,16 +4050,23 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                     Click or drag & drop to upload resume
                   </p>
                   <p className="text-xs text-gray-400 mt-1">
-                    PDF, DOC, DOCX, JPG, JPEG, PNG, WEBP up to 5MB
+                    PDF only, up to 5MB
                   </p>
                   <input
                     id="resume-popup-input"
                     type="file"
-                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
+                    accept={PDF_ACCEPT_ATTRIBUTE}
                     className="hidden"
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const f = e.target.files?.[0];
+                      e.target.value = "";
                       if (f) {
+                        const pdfCheck = await validatePdfFile(f, { maxBytes: 5 * 1024 * 1024 });
+                        if (!pdfCheck.valid) {
+                          setResumePopupFile(null);
+                          setResumePopupError(pdfCheck.error || "Only valid PDF files up to 5MB are accepted.");
+                          return;
+                        }
                         setResumePopupFile(f);
                         setResumePopupError("");
                       }
@@ -4092,21 +4097,10 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                 disabled={!resumePopupFile || resumePopupParsing}
                 onClick={async () => {
                   if (!resumePopupFile) return;
-                  if (resumePopupFile.size < 100) {
-                    setResumePopupError('The uploaded resume is empty. Please upload a valid resume.');
+                  const pdfCheck = await validatePdfFile(resumePopupFile, { maxBytes: 5 * 1024 * 1024 });
+                  if (!pdfCheck.valid) {
+                    setResumePopupError(pdfCheck.error || 'Unable to read the uploaded resume. Please upload a valid PDF.');
                     return;
-                  }
-                  if (resumePopupFile.size > 5 * 1024 * 1024) {
-                    setResumePopupError('File size exceeds the maximum allowed limit of 5 MB.');
-                    return;
-                  }
-                  const isPdfType = resumePopupFile.type === 'application/pdf' || resumePopupFile.name.endsWith('.pdf');
-                  if (isPdfType) {
-                    const header = await resumePopupFile.slice(0, 5).text().catch(() => '');
-                    if (header !== '%PDF-') {
-                      setResumePopupError('Unable to read the uploaded resume. Please upload a valid PDF.');
-                      return;
-                    }
                   }
                   setResumePopupParsing(true);
                   setResumePopupError("");
@@ -4236,19 +4230,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                         eduSplit.educationClass12 || user?.educationClass12 || {},
                       educationClass10:
                         eduSplit.educationClass10 || user?.educationClass10 || {},
-                      projects:
-                        p.projects?.length > 0
-                          ? p.projects.map((pr: any) => ({
-                              projectName: pr.name || pr.projectName || "",
-                              description:
-                                pr.description ||
-                                (Array.isArray(pr.descriptions)
-                                  ? pr.descriptions.join(" ")
-                                  : "") ||
-                                "",
-}))
-                            : user?.projects || [],
-                        ...mapParsedSections(p, user),
+                      ...mapParsedSections(p, user),
                     };
                     // 4. Save to backend
                     const saveEmail =

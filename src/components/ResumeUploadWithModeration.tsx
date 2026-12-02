@@ -1,9 +1,10 @@
 import React, { useState, useRef } from 'react';
 import { API_ENDPOINTS } from '../config/env';
-import { getAuthHeaders, getApiHeaders } from '../utils/authUtils';
+import { getAuthHeaders } from '../utils/authUtils';
 import { ApiErrorHandler } from '../utils/apiErrorHandler';
 import { LocalFileHandler } from '../utils/localFileHandler';
 import ApiDebugPanel from './ApiDebugPanel';
+import { PDF_ACCEPT_ATTRIBUTE, validatePdfFile } from '../utils/pdfFileValidation';
 
 interface ResumeUploadProps {
   userId: string;
@@ -22,28 +23,12 @@ const ResumeUploadWithModeration: React.FC<ResumeUploadProps> = ({ userId, onUpl
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
 
-    // Validate file type
-    const allowedTypes = [
-      'application/pdf',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'image/jpeg',
-      'image/png',
-      'image/webp',
-      'image/bmp',
-      'image/tiff'
-    ];
-
-    if (!allowedTypes.includes(file.type)) {
-      setError('Invalid file type. Only PDF, DOC, and image files are allowed.');
-      return;
-    }
-
-    // Validate file size (5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      setError('File size must be less than 5MB.');
+    const pdfCheck = await validatePdfFile(file, { maxBytes: 5 * 1024 * 1024 });
+    if (!pdfCheck.valid) {
+      setError(pdfCheck.error || 'Invalid file type. Only PDF files are allowed.');
       return;
     }
 
@@ -167,13 +152,13 @@ const ResumeUploadWithModeration: React.FC<ResumeUploadProps> = ({ userId, onUpl
         <input
           ref={fileInputRef}
           type="file"
-          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
+          accept={PDF_ACCEPT_ATTRIBUTE}
           onChange={handleFileUpload}
           disabled={uploading}
           className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500"
         />
         <p className="text-sm text-gray-500 mt-1">
-          Accepted formats: PDF, DOC, DOCX, JPG, JPEG, PNG, WEBP (Max 5MB)
+          Accepted format: PDF only (Max 5MB)
         </p>
       </div>
 

@@ -1,6 +1,7 @@
 import { useResumeStore } from '../../store/useResumeStore';
 import { personalInfoValidators } from '../../utils/resumeFieldValidators';
 import ValidatedInput from './ValidatedInput';
+import { PDF_ACCEPT_ATTRIBUTE, validatePdfFile } from '../../utils/pdfFileValidation';
 
 export default function PersonalInfoStep() {
   const { data, updatePersonalInfo } = useResumeStore();
@@ -21,17 +22,23 @@ export default function PersonalInfoStep() {
 
       {/* Upload Resume Banner */}
       <label className="flex items-center gap-3 p-3 border-2 border-dashed border-blue-300 bg-blue-50 rounded-xl cursor-pointer hover:bg-blue-100 transition-colors group">
-        <input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" className="hidden" onChange={(e) => {
+        <input type="file" accept={PDF_ACCEPT_ATTRIBUTE} className="hidden" onChange={async (e) => {
           const file = e.target.files?.[0];
-          if (file) window.dispatchEvent(new CustomEvent('zync:import-resume', { detail: { file } }));
           e.target.value = '';
+          if (!file) return;
+          const pdfCheck = await validatePdfFile(file, { maxBytes: 5 * 1024 * 1024 });
+          if (!pdfCheck.valid) {
+            window.dispatchEvent(new CustomEvent('zync:alert', { detail: { message: pdfCheck.error || 'Only PDF files are accepted.' } }));
+            return;
+          }
+          window.dispatchEvent(new CustomEvent('zync:import-resume', { detail: { file } }));
         }} />
         <div className="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center shrink-0">
           <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-blue-700">Upload Resume to Auto-fill</p>
-          <p className="text-xs text-blue-500">PDF, DOC, DOCX, JPG, PNG — AI will parse and fill all fields</p>
+          <p className="text-xs text-blue-500">PDF only — AI will parse and fill all fields</p>
         </div>
         <span className="text-xs font-medium text-blue-600 bg-white border border-blue-200 px-3 py-1 rounded-lg group-hover:bg-blue-600 group-hover:text-white transition-colors">Browse</span>
       </label>

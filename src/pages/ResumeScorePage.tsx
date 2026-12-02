@@ -8,7 +8,7 @@ import { resumeIntelligenceEngine, ResumeAnalysis } from '../services/resumeInte
 import { resumeAIService, ATSResult } from '../services/resumeAIService';
 import { comprehensiveAnalyticsSystem } from '../services/comprehensiveAnalyticsSystem';
 import { readPdf } from '../lib/parse-resume-from-pdf/read-pdf';
-import mammoth from 'mammoth';
+import { PDF_ACCEPT_ATTRIBUTE, validatePdfFile } from '../utils/pdfFileValidation';
 
 type ScoreResult = ResumeAnalysis;
 
@@ -64,24 +64,19 @@ const analyze = async () => {
       let resumeContent: string;
       
       if (inputMode === 'file' && file) {
-        const ext = file.name.split('.').pop()?.toLowerCase();
-        if (ext === 'pdf') {
-          const objectUrl = URL.createObjectURL(file);
-          try {
-            const textItems = await readPdf(objectUrl);
-            resumeContent = textItems.map(item => item.text).join(' ');
-          } finally {
-            URL.revokeObjectURL(objectUrl);
-          }
-        } else if (ext === 'docx' || ext === 'doc') {
-          const arrayBuffer = await file.arrayBuffer();
-          const result = await mammoth.extractRawText({ arrayBuffer });
-          resumeContent = result.value;
-        } else {
-          throw new Error('Unsupported file type. Please upload a PDF or DOCX file.');
+        const pdfCheck = await validatePdfFile(file, { maxBytes: 5 * 1024 * 1024 });
+        if (!pdfCheck.valid) {
+          throw new Error(pdfCheck.error || 'Only valid PDF files up to 5MB are accepted.');
+        }
+        const objectUrl = URL.createObjectURL(file);
+        try {
+          const textItems = await readPdf(objectUrl);
+          resumeContent = textItems.map(item => item.text).join(' ');
+        } finally {
+          URL.revokeObjectURL(objectUrl);
         }
         if (!resumeContent.trim()) {
-          throw new Error('Could not extract text from this file. Try pasting the text directly.');
+          throw new Error('Could not extract text from this PDF file. Try pasting the text directly.');
         }
       } else {
         resumeContent = resumeText;
@@ -171,15 +166,30 @@ const analyze = async () => {
                 onClick={() => fileRef.current?.click()}
                 className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${file ? 'border-green-400 bg-green-50' : 'border-gray-300 hover:border-green-400 hover:bg-gray-50'}`}
               >
-                <input ref={fileRef} type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" className="hidden"
-                  onChange={e => setFile(e.target.files?.[0] || null)} />
+                <input ref={fileRef} type="file" accept={PDF_ACCEPT_ATTRIBUTE} className="hidden"
+                  onChange={async e => {
+                    const selected = e.target.files?.[0] || null;
+                    e.target.value = '';
+                    if (!selected) {
+                      setFile(null);
+                      return;
+                    }
+                    const pdfCheck = await validatePdfFile(selected, { maxBytes: 5 * 1024 * 1024 });
+                    if (!pdfCheck.valid) {
+                      setFile(null);
+                      setError(pdfCheck.error || 'Only PDF files up to 5MB are accepted.');
+                      return;
+                    }
+                    setError('');
+                    setFile(selected);
+                  }} />
                 <Upload className={`w-8 h-8 mx-auto mb-2 ${file ? 'text-green-600' : 'text-gray-400'}`} />
                 {file ? (
                   <p className="text-green-700 font-medium">{file.name}</p>
                 ) : (
                   <>
                     <p className="text-gray-600 font-medium">Drop your resume here or click to browse</p>
-                    <p className="text-gray-400 text-sm mt-1">PDF, DOC, DOCX, JPG, JPEG, PNG, WEBP — max 5MB</p>
+                    <p className="text-gray-400 text-sm mt-1">PDF only — max 5MB</p>
                   </>
                 )}
               </div>
