@@ -1381,7 +1381,7 @@ const EmployerDashboardPage: React.FC<EmployerDashboardPageProps> = ({ onNavigat
               )}
 
               {/* ── Stat Cards ── */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
+              <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
                 {stats.map((stat, index) => {
                   const isPositive = !stat.percentage.startsWith('-');
                   const numericPct = parseInt(stat.percentage.replace(/[^0-9-]/g, '')) || 0;
@@ -1481,16 +1481,16 @@ const EmployerDashboardPage: React.FC<EmployerDashboardPageProps> = ({ onNavigat
                     </div>
 
                     {/* Tabs */}
-                    <div className="flex overflow-x-auto border-b border-slate-200 px-4 gap-1 pt-1.5 bg-slate-50/50">
+                    <div className="employer-performance-tabs grid grid-cols-[repeat(2,minmax(0,1fr))] gap-1 border-b border-slate-200 bg-slate-50/50 px-2 pt-1.5 lg:flex lg:flex-wrap lg:px-4" role="group" aria-label="Job performance filter">
                       {tabs.map(t => (
-                        <button key={t.key} onClick={() => setChartFilterJobId(`tab:${t.key}`)}
-                          className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold whitespace-nowrap border-b-2 transition-all ${
+                        <button key={t.key} type="button" aria-pressed={activeTab === t.key} onClick={() => setChartFilterJobId(`tab:${t.key}`)}
+                          className={`flex min-w-0 min-h-11 items-center justify-between gap-1.5 px-2 py-2 text-left text-xs leading-tight font-semibold border-b-2 transition-colors lg:justify-start lg:px-3 ${
                             activeTab === t.key
                               ? 'border-[#2563eb] text-[#2563eb] font-bold'
                               : 'border-transparent text-[#64748b] hover:text-[#1e3a8a]'
                           }`}>
                           {t.label}
-                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          <span className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                             activeTab === t.key
                               ? 'bg-[#eff6ff] text-[#2563eb] border border-[#bfdbfe]'
                               : 'bg-slate-100 text-[#64748b]'

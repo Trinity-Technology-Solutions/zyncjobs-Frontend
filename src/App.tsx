@@ -325,6 +325,11 @@ function App() {
     }
     if (page === 'assessment-review' && params?.assessmentId) { navigate(`/assessment-review/${params.assessmentId}`); return; }
     if (page === 'candidate-messages') { navigate('/candidate-messages'); return; }
+    if (page === 'company-details' && typeof params?.companyName === 'string' && params.companyName.trim()) {
+      navigate(`/company-details?company=${encodeURIComponent(params.companyName.trim())}`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (page === 'candidate-profile-view') {
       const cid = params?.candidateId || sessionStorage.getItem('viewCandidateId') || '';
       navigate(`/candidate-profile-view${cid ? `?id=${encodeURIComponent(cid)}` : ''}`);
@@ -841,7 +846,7 @@ function App() {
                   <NewHero onNavigate={handleNavigation} />
                 </div>
                 <CompanyCarousel />
-                <LatestJobs onNavigate={handleNavigation} user={user} />
+                <LatestJobs onNavigate={handleNavigation} />
                 <HowItWorks onNavigate={handleNavigation} />
                 <CandidateFeaturesSection onNavigate={handleNavigation} />
                 <JobCategories onNavigate={handleNavigation} />
@@ -855,7 +860,7 @@ function App() {
 
             <Route path="/candidate-messages" element={
               <AuthGuard user={user} userLoading={userLoading} allowedRoles={['candidate']}>
-                <div className="h-screen flex flex-col overflow-hidden">
+                <div className="candidate-messages-route h-screen flex flex-col overflow-hidden">
                   <Header onNavigate={handleNavigation} user={user as any} onLogout={handleLogout} />
                   <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex' }}>
                     <CandidateMessagesPage onNavigate={handleNavigation} />
@@ -951,7 +956,7 @@ function App() {
 
             <Route path="/candidate-messages" element={
               <AuthGuard user={user} userLoading={userLoading}>
-                <div className="h-screen flex flex-col overflow-hidden">
+                <div className="candidate-messages-route h-screen flex flex-col overflow-hidden">
                   <Header onNavigate={handleNavigation} user={user as any} onLogout={handleLogout} />
                   <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex' }}>
                     <CandidateMessagesPage onNavigate={handleNavigation} />

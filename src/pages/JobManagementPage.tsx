@@ -95,7 +95,7 @@ const JobManagementPage: React.FC<JobManagementPageProps> = ({ onNavigate, user,
     try {
       setLoading(true);
       const ownerEmail = getEffectiveEmployerEmail();
-      const response = await fetch(`${API_ENDPOINTS.BASE_URL}/jobs/employer/email/${encodeURIComponent(ownerEmail)}`);
+      const response = await apiFetch(`${API_ENDPOINTS.BASE_URL}/jobs/employer/email/${encodeURIComponent(ownerEmail)}`);
       if (response.ok) {
         const employerJobs = await response.json();
         

@@ -1149,7 +1149,7 @@ const CompanyDetailsPage = ({ onNavigate, user, onLogout }: {
               {isCandidate && (
                 <div className="company-profile-panel bg-white rounded-lg border border-gray-200 p-6">
                   <div className="p-3 bg-gray-50 rounded-lg">
-                    <p className="text-sm text-gray-600 mb-2">Write a review & help millions!</p>
+                    <p className="text-sm text-gray-600 mb-2">Share your experience to help job seekers choose an employer.</p>
                     <p className="text-sm font-medium text-gray-900 mb-3">
                       Rate {company?.name} as a workplace
                     </p>

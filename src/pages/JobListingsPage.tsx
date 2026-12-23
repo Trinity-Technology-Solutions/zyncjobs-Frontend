@@ -1,7 +1,8 @@
+import SearchAutocomplete from '../components/SearchAutocomplete';
 // Quick filter buttons: Last 48h, This week, Remote Jobs (single-select only) - v2
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Search, MapPin, Filter, Briefcase, TrendingUp, X, Bookmark, BookmarkCheck, Clock, Rocket, SlidersHorizontal, ChevronDown } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowRight, Search, MapPin, Filter, Briefcase, TrendingUp, X, Bookmark, BookmarkCheck, Clock, Rocket, SlidersHorizontal, ChevronDown } from 'lucide-react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import BackButton from '../components/BackButton';
@@ -24,6 +25,7 @@ import { getId } from '../utils/getId';
 import { useSavedJobsStore } from '../store/useSavedJobsStore';
 import { usePageSnapshot } from '../utils/listPageState';
 import { filterKey, listingAnnualInrSalary, listingFacetCounts, listingJobTypes, listingLocations, listingWorkMode } from '../utils/jobListingFilters';
+import { matchesSearchKeyword, matchesSearchLocation } from '../utils/searchMatching';
 import { isFresherExperience } from '../utils/jobExperience';
 
 interface JobListingsSnapshot {
@@ -84,8 +86,10 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
   const [showFilters, setShowFilters] = useState(false);
   const [salaryMin, setSalaryMin] = useState(0);
   const [salaryMax, setSalaryMax] = useState(50);
+  const hasSalaryFilter = salaryMin > 0 || salaryMax < 50;
   const [expMin, setExpMin] = useState(0);
   const [expMax, setExpMax] = useState(30);
+  const hasExperienceFilter = expMin > 0 || expMax < 30;
   const [locationSearch, setLocationSearch] = useState('');
   const [radius, setRadius] = useState(25); // km
   const [showAllLocations, setShowAllLocations] = useState(false);
@@ -102,23 +106,6 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
   });
   const [jobTitleOptions, setJobTitleOptions] = useState<{value: string, label: string}[]>([]);
   const [locationOptions, setLocationOptions] = useState<{value: string, label: string}[]>([]);
-  const [showJobTitleSug, setShowJobTitleSug] = useState(false);
-  const [showLocSug, setShowLocSug] = useState(false);
-  const jobTitleRef = useRef<HTMLDivElement>(null);
-  const locationRef = useRef<HTMLDivElement>(null);
-  const sugFetchRef = useRef<NodeJS.Timeout>();
-
-  const filteredJobTitles = useMemo(() => {
-    if (!searchTerm.trim()) return jobTitleOptions.slice(0, 8);
-    const q = searchTerm.toLowerCase();
-    return jobTitleOptions.filter(o => o.label.toLowerCase().includes(q)).slice(0, 8);
-  }, [searchTerm, jobTitleOptions]);
-
-  const filteredLocations = useMemo(() => {
-    if (!location.trim()) return locationOptions.slice(0, 8);
-    const q = location.toLowerCase();
-    return locationOptions.filter(o => o.label.toLowerCase().includes(q)).slice(0, 8);
-  }, [location, locationOptions]);
   const [savedJobs, setSavedJobs] = useState<string[]>([]); // kept for legacy refs — actual state is in useSavedJobsStore
   const savedJobIds = useSavedJobsStore(s => s.savedJobIds);
   const saveJobGlobal = useSavedJobsStore(s => s.saveJob);
@@ -126,7 +113,6 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
   const [trending, setTrending] = useState<any[]>([]);
   const [filterOptions, setFilterOptions] = useState<any>({});
   const [currentPage, setCurrentPage] = useState(1);
-  const [hasMoreJobs, setHasMoreJobs] = useState(true);
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<'search' | 'recommended'>(
     searchParams.get('tab') === 'recommended' ? 'recommended' : 'search'
@@ -141,7 +127,7 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
   const [searchTrigger, setSearchTrigger] = useState(0);
   const fetchJobsRef = useRef<(...args: any[]) => void>();
   const allJobsCacheRef = useRef<any[]>([]);
-  const jobsPerPage = 10;
+  const jobsPerPage = 20;
 
   // Preserve search filters + scroll when leaving and returning to this page
   usePageSnapshot<JobListingsSnapshot>(
@@ -239,14 +225,14 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
 
   const clientFilter = useCallback((jobList: any[], term: string, loc: string) => {
     return availableListingJobs(jobList).filter(job => {
-      // Search only on job title
-      const jobTitle = (job.title || job.jobTitle || '').toLowerCase();
-      const matchTerm = !term || jobTitle.includes(term.toLowerCase());
+      const keyword = term.trim().toLowerCase();
+      const searchableFields = [job.title || job.jobTitle, job.company || job.companyName, job.skills, job.description];
+      const matchTerm = !keyword || searchableFields.some(field => matchesSearchKeyword(field, keyword));
 
       // Location filter only
       const matchLoc = !loc ||
-        (job.location || '').toLowerCase().includes(loc.toLowerCase()) ||
-        (job.country || '').toLowerCase().includes(loc.toLowerCase());
+        matchesSearchLocation([job.location || job.jobLocation, job.country].filter(Boolean).join(', '), loc) ||
+        (listingLocations(loc).join() === 'Remote' && listingWorkMode(job) === 'Remote');
 
       return matchTerm && matchLoc;
     });
@@ -271,7 +257,7 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
           companySize: filters.companySize,
           freshness: activeFreshness,
           page,
-          limit: jobsPerPage
+          limit: 500
         };
 
         const response = await apiFetch(`${API_ENDPOINTS.BASE_URL}/search/advanced`, {
@@ -290,8 +276,6 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
             setJobs(jobsArray);
             setFilteredJobs(jobsArray);
           }
-          setHasMoreJobs(jobsArray.length === jobsPerPage);
-          setTotalPages(data.totalPages || Math.ceil((data.total || jobsArray.length) / jobsPerPage) || 1);
           return;
         }
         // Only a failed request may fall back. An empty successful result is authoritative.
@@ -330,8 +314,6 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
               setJobs(sortedJobs);
               setFilteredJobs(sortedJobs);
             }
-            setHasMoreJobs(false);
-            setTotalPages(Math.ceil(sortedJobs.length / jobsPerPage) || 1);
           } else {
             if (!append) { setJobs([]); setFilteredJobs([]); }
           }
@@ -346,7 +328,7 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
     } finally {
       if (!append) setLoading(false);
     }
-  }, [searchTerm, location, filters, categoryTerms, jobsPerPage]);
+  }, [searchTerm, location, filters, categoryTerms]);
 
   useEffect(() => { fetchJobsRef.current = fetchJobs; }, [fetchJobs]);
 
@@ -378,6 +360,10 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
   // Exclude the facet being counted while keeping the other active filters.
   const computeFilteredJobs = useCallback((source: any[], skip?: 'location' | 'department' | 'workMode' | 'jobType') => {
     let filtered = clientFilter(source, searchTerm, location);
+    if (selectedCategory && !searchTerm && categoryTerms.length === 0) {
+      const category = filterKey(selectedCategory);
+      filtered = filtered.filter(job => filterKey(job.jobCategory || job.category || '') === category);
+    }
     if (trendingTitle && searchTerm === trendingTitle) {
       filtered = filtered.filter(job => normalizedJobTitle(job.title || job.jobTitle || '') === normalizedJobTitle(trendingTitle));
     }
@@ -438,7 +424,7 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
       });
     }
     return filtered;
-  }, [clientFilter, searchTerm, location, filters, expMin, expMax, salaryMin, salaryMax, trendingTitle]);
+  }, [clientFilter, searchTerm, location, selectedCategory, categoryTerms, filters, expMin, expMax, salaryMin, salaryMax, trendingTitle]);
 
   useEffect(() => { if (searchTerm !== trendingTitle) setTrendingTitle(''); }, [searchTerm, trendingTitle]);
 
@@ -452,7 +438,6 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
     });
     setFilteredJobs(filtered);
     setCurrentPage(1);
-    setTotalPages(Math.ceil(filtered.length / jobsPerPage) || 1);
   }, [jobs, searchTrigger, computeFilteredJobs]);
 
   // Keep applyFilters as a no-op shim so existing call sites don't break
@@ -544,13 +529,16 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
   useEffect(() => {
     const q = searchParams.get('q') || '';
     const loc = searchParams.get('location') || '';
-    if (q || loc) {
+    const category = searchParams.get('category') || '';
+    if (q || loc || category) {
       setSearchTerm(q);
       setLocation(loc);
+      setSelectedCategory(category);
+      setCategoryTerms([]);
       setSearchTrigger(n => n + 1);
       fetchJobs(1, false, { term: q, loc, freshness: filters.freshness });
     }
-  }, [searchParams.get('q'), searchParams.get('location')]);
+  }, [searchParams.get('q'), searchParams.get('location'), searchParams.get('category')]);
   
   useEffect(() => {
     if (jobs.length > 0) {
@@ -681,19 +669,16 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
         setJobs(jobsArray);
         setFilteredJobs(filtered);
         setCurrentPage(1);
-        setTotalPages(Math.ceil(filtered.length / jobsPerPage) || 1);
       } else {
         const filtered = clientFilter(jobs, searchQuery, locationQuery);
         setFilteredJobs(filtered);
         setCurrentPage(1);
-        setTotalPages(Math.ceil(filtered.length / jobsPerPage) || 1);
       }
     } catch (error) {
       console.error('Search error:', error);
       const filtered = clientFilter(jobs, searchQuery, locationQuery);
       setFilteredJobs(filtered);
       setCurrentPage(1);
-      setTotalPages(Math.ceil(filtered.length / jobsPerPage) || 1);
     } finally {
       setLoading(false);
     }
@@ -745,7 +730,6 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
         setJobs(jobsArray);
         setFilteredJobs(jobsArray);
         setCurrentPage(1);
-        setTotalPages(Math.ceil(jobsArray.length / jobsPerPage) || 1);
       }
     } catch (error) {
       console.error('Error in location search:', error);
@@ -776,15 +760,16 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
     return plain.length > maxLen ? plain.substring(0, maxLen) + '...' : plain;
   };
 
-  const [totalPages, setTotalPages] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(filteredJobs.length / jobsPerPage));
   const jobResultsRef = React.useRef<HTMLDivElement>(null);
 
   const handlePageChange = (page: number) => {
-    if (page < 1 || page > totalPages) return;
+    if (page < 1 || page > totalPages || page === currentPage) return;
     setCurrentPage(page);
-    setTimeout(() => {
-      jobResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 50);
+    requestAnimationFrame(() => {
+      jobResultsRef.current?.focus({ preventScroll: true });
+      jobResultsRef.current?.scrollIntoView({ block: 'start' });
+    });
   };
 
   return (
@@ -872,182 +857,18 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
           {activeTab === 'search' && (
             <div className="job-search-form">
               <div className="job-search-form-surface">
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-2 sm:gap-2.5 items-center">
-                  {/* 1. Job Title */}
-                  <div className="md:col-span-4 lg:col-span-4 relative" ref={jobTitleRef}>
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none z-10" />
-                    <input
-                      type="text"
-                      value={searchTerm}
-                      onChange={e => {
-                        const val = e.target.value;
-                        setSearchTerm(val);
-                        setShowJobTitleSug(true);
-                        // Filter from cache immediately for instant suggestions
-                        if (allJobsCacheRef.current.length > 0) {
-                          const q = val.toLowerCase();
-                          const titles = [...new Set(allJobsCacheRef.current
-                            .map((j: any) => (j.title || j.jobTitle || '').trim())
-                            .filter((t: string) => t && (!q || t.toLowerCase().includes(q)))
-                          )] as string[];
-                          setJobTitleOptions(titles.slice(0, 8).map(t => ({ value: t, label: t })));
-                        }
-                        if (sugFetchRef.current) clearTimeout(sugFetchRef.current);
-                        sugFetchRef.current = setTimeout(async () => {
-                          try {
-                            const q = val.trim();
-                            const url = q
-                              ? `${API_ENDPOINTS.BASE_URL}/autocomplete/jobs?q=${encodeURIComponent(q)}`
-                              : `${API_ENDPOINTS.BASE_URL}/autocomplete/jobs`;
-                            const res = await apiFetch(url);
-                            if (res.ok) {
-                              const data = await res.json();
-                              const arr: string[] = Array.isArray(data) ? data : (data.suggestions || data.titles || data.data || []);
-                              if (arr.length > 0) setJobTitleOptions(arr.slice(0, 8).map((t: any) => ({ value: typeof t === 'string' ? t : t.title || t.value || t, label: typeof t === 'string' ? t : t.title || t.value || t })));
-                            }
-                          } catch {}
-                        }, 200);
-                      }}
-                      onFocus={() => {
-                        setShowJobTitleSug(true);
-                        if (allJobsCacheRef.current.length > 0 && jobTitleOptions.length === 0) {
-                          const titles = [...new Set(allJobsCacheRef.current.map((j: any) => (j.title || j.jobTitle || '').trim()).filter(Boolean))] as string[];
-                          setJobTitleOptions(titles.slice(0, 8).map(t => ({ value: t, label: t })));
-                        }
-                      }}
-                      onBlur={() => setTimeout(() => setShowJobTitleSug(false), 200)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') {
-                          setShowJobTitleSug(false);
-                          handleSearch();
-                        }
-                      }}
-                      placeholder="Job title, keywords, or company…"
-                      className="w-full pl-9 pr-7 py-2 border border-gray-200 rounded-xl bg-gray-50/60 hover:bg-gray-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 h-10 text-sm text-gray-900 outline-none transition-all placeholder:text-gray-400"
-                    />
-                    {searchTerm && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchTerm('')}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5 rounded-full transition-colors"
-                        title="Clear job title"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                    {showJobTitleSug && filteredJobTitles.length > 0 && (
-                      <div className="absolute left-0 right-0 z-[9999] mt-1 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden" style={{ maxHeight: '200px' }}>
-                        <div className="overflow-y-auto max-h-[200px]">
-                          {filteredJobTitles.map((opt, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onMouseDown={() => {
-                                setSearchTerm(opt.value);
-                                setShowJobTitleSug(false);
-                              }}
-                              className="w-full text-left px-3.5 py-2 hover:bg-blue-50 hover:text-blue-700 text-xs text-gray-800 font-medium transition-colors border-b border-gray-100 last:border-b-0 flex items-center gap-2"
-                            >
-                              <Briefcase className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-                              <span className="truncate">{opt.label}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 sm:gap-2.5 items-center">
+                  <div className="min-w-0 lg:col-span-4">
+                    <SearchAutocomplete kind="job" value={searchTerm} onChange={setSearchTerm} onSubmit={handleSearch}
+                      options={jobTitleOptions} placeholder="Job title, keywords, or company" />
                   </div>
-
-                  {/* 2. Location */}
-                  <div className="md:col-span-3 lg:col-span-3 relative" ref={locationRef}>
-                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none z-10" />
-                    <input
-                      type="text"
-                      value={location}
-                      onChange={e => {
-                        const val = e.target.value;
-                        setLocation(val);
-                        setShowLocSug(true);
-                        // Filter from cache immediately
-                        if (allJobsCacheRef.current.length > 0) {
-                          const q = val.toLowerCase();
-                          const locs = [...new Set(allJobsCacheRef.current
-                            .map((j: any) => (j.location || '').trim())
-                            .filter((l: string) => l && (!q || l.toLowerCase().includes(q)))
-                          )] as string[];
-                          setLocationOptions(locs.slice(0, 8).map(l => ({ value: l, label: l })));
-                        }
-                        if (sugFetchRef.current) clearTimeout(sugFetchRef.current);
-                        sugFetchRef.current = setTimeout(async () => {
-                          try {
-                            const q = val.trim();
-                            const url = q
-                              ? `${API_ENDPOINTS.BASE_URL}/autocomplete/locations?q=${encodeURIComponent(q)}`
-                              : `${API_ENDPOINTS.BASE_URL}/autocomplete/locations`;
-                            const res = await apiFetch(url);
-                            if (res.ok) {
-                              const data = await res.json();
-                              const arr: any[] = Array.isArray(data) ? data : (data.suggestions || data.locations || data.data || []);
-                              if (arr.length > 0) setLocationOptions(arr.slice(0, 8).map((l: any) => ({ value: typeof l === 'string' ? l : l.name || l.city || l.value || l, label: typeof l === 'string' ? l : l.name || l.city || l.value || l })));
-                            }
-                          } catch {}
-                        }, 200);
-                      }}
-                      onFocus={() => {
-                        setShowLocSug(true);
-                        if (locationOptions.length === 0) {
-                          apiFetch(`${API_ENDPOINTS.BASE_URL}/autocomplete/locations`)
-                            .then(r => r.ok ? r.json() : [])
-                            .then(data => {
-                              const arr: any[] = Array.isArray(data) ? data : (data.locations || data.data || []);
-                              setLocationOptions(arr.slice(0, 8).map((l: any) => ({ value: typeof l === 'string' ? l : l.name || l.city || l.value || l, label: typeof l === 'string' ? l : l.name || l.city || l.value || l })));
-                            })
-                            .catch(() => {});
-                        }
-                      }}
-                      onBlur={() => setTimeout(() => setShowLocSug(false), 200)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') {
-                          setShowLocSug(false);
-                          handleSearch();
-                        }
-                      }}
-                      placeholder="City, state, or 'Remote'…"
-                      className="w-full pl-9 pr-7 py-2 border border-gray-200 rounded-xl bg-gray-50/60 hover:bg-gray-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 h-10 text-sm text-gray-900 outline-none transition-all placeholder:text-gray-400"
-                    />
-                    {location && (
-                      <button
-                        type="button"
-                        onClick={() => setLocation('')}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5 rounded-full transition-colors"
-                        title="Clear location"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                    {showLocSug && filteredLocations.length > 0 && (
-                      <div className="absolute left-0 right-0 z-[9999] mt-1 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden" style={{ maxHeight: '200px' }}>
-                        <div className="overflow-y-auto max-h-[200px]">
-                          {filteredLocations.map((opt, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onMouseDown={() => {
-                                setLocation(opt.value);
-                                setShowLocSug(false);
-                              }}
-                              className="w-full text-left px-3.5 py-2 hover:bg-emerald-50 hover:text-emerald-700 text-xs text-gray-800 font-medium transition-colors border-b border-gray-100 last:border-b-0 flex items-center gap-2"
-                            >
-                              <MapPin className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-                              <span className="truncate">{opt.label}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                  <div className="min-w-0 lg:col-span-3">
+                    <SearchAutocomplete kind="location" value={location} onChange={setLocation} onSubmit={handleSearch}
+                      options={locationOptions} placeholder="City, state, or country" />
                   </div>
 
                   {/* 3. Radius */}
-                  <div className="md:col-span-2 lg:col-span-2 relative">
+                  <div className="lg:col-span-2 relative">
                     <SlidersHorizontal className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-3.5 h-3.5 pointer-events-none z-10" />
                     <select
                       value={String(radius)}
@@ -1066,7 +887,7 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
                   </div>
 
                   {/* 4. Search CTA + Clear Button */}
-                  <div className="md:col-span-3 lg:col-span-3 flex items-center gap-1.5">
+                  <div className="lg:col-span-3 flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={handleSearch}
@@ -1188,7 +1009,7 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
         {/* Resume Status Indicator for logged-in candidates */}
         {user?.type === 'candidate' && activeTab === 'search' && (
           <div className="bg-white border border-gray-200 rounded-xl px-5 py-4 mb-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <ResumeStatusIndicator 
                   user={user} 
@@ -1223,7 +1044,7 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
             </button>
           </div>
 
-          <div className={`job-search-filter-rail lg:col-span-1 ${showFilters ? 'block' : 'hidden lg:block'}`}>
+          <div role="region" aria-label="Job filters" tabIndex={0} className={`job-search-filter-rail lg:col-span-1 ${showFilters ? 'block' : 'hidden lg:block'}`}>
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 divide-y divide-gray-100">
               {/* Trending Job Titles - Dynamic count from real data */}
               {filteredJobs.length > 0 && (() => {
@@ -1248,12 +1069,13 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
               })()}
               <div className="p-6">
                 <h4 className="font-medium text-gray-900 mb-3">Department</h4>
-                <div className="space-y-2 max-h-48 overflow-y-auto">
+                <div className="space-y-2">
                   {listingFacetCounts(computeFilteredJobs(jobs, 'department'), job => [job.jobCategory || job.category || '']).map(({ key, label, count }) => (
-                    <label key={key} className="flex items-center gap-2">
+                    <label key={key} className="flex items-start gap-2">
                       <input type="checkbox" checked={filters.department.some(value => filterKey(value) === key)}
                         onChange={() => handleFilterChange('department', label)} />
-                      <span className="text-sm">{label} ({count})</span>
+                      <span className="min-w-0 flex-1 text-sm">{label}</span>
+                      <span className="shrink-0 text-xs leading-5 text-slate-500">({count})</span>
                     </label>
                   ))}
                 </div>
@@ -1262,20 +1084,22 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
               {/* Experience */}
               <div className="p-6">
                 <h4 className="font-medium text-gray-900 mb-1">Experience (Years)</h4>
-                <div className="flex justify-between text-xs text-blue-600 font-semibold mb-3">
-                  <span>{expMin} Yrs</span>
-                  <span>{expMax >= 30 ? '30+ Yrs' : `${expMax} Yrs`}</span>
+                <div className={`mb-3 text-xs font-semibold ${hasExperienceFilter ? 'text-blue-600' : 'text-slate-600'}`}>
+                  {hasExperienceFilter
+                    ? (expMax === 30 ? `${expMin}+ years` : `${expMin}–${expMax} years`)
+                    : 'Any experience'}
                 </div>
                 <SalaryRangeSlider
                   min={expMin}
                   max={expMax}
                   upperLimit={30}
+                  isFiltered={hasExperienceFilter}
                   onChange={(mn, mx) => { setExpMin(mn); setExpMax(mx); }}
                 />
                 <div className="flex justify-between text-xs text-gray-400 mt-2">
                   <span>0</span><span>6</span><span>12</span><span>18</span><span>24</span><span>30+</span>
                 </div>
-                {(expMin > 0 || expMax < 30) && (
+                {hasExperienceFilter && (
                   <button onClick={() => { setExpMin(0); setExpMax(30); }} className="mt-1 text-xs text-blue-500 hover:underline">Reset</button>
                 )}
               </div>
@@ -1283,19 +1107,21 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
               {/* Salary */}
               <div className="p-6">
                 <h4 className="font-medium text-gray-900 mb-1">Salary (LPA)</h4>
-                <div className="flex justify-between text-xs text-blue-600 font-semibold mb-3">
-                  <span>{salaryMin} LPA</span>
-                  <span>{salaryMax >= 50 ? '50+ LPA' : `${salaryMax} LPA`}</span>
+                <div className={`mb-3 text-xs font-semibold ${hasSalaryFilter ? 'text-blue-600' : 'text-slate-600'}`}>
+                  {hasSalaryFilter
+                    ? (salaryMax >= 50 ? `${salaryMin}+ LPA` : `${salaryMin}–${salaryMax} LPA`)
+                    : 'Any salary'}
                 </div>
                 <SalaryRangeSlider
                   min={salaryMin}
                   max={salaryMax}
+                  isFiltered={hasSalaryFilter}
                   onChange={(mn, mx) => { setSalaryMin(mn); setSalaryMax(mx); }}
                 />
                 <div className="flex justify-between text-xs text-gray-400 mt-2">
                   <span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50+</span>
                 </div>
-                {(salaryMin > 0 || salaryMax < 50) && (
+                {hasSalaryFilter && (
                   <button onClick={() => { setSalaryMin(0); setSalaryMax(50); }} className="mt-1 text-xs text-blue-500 hover:underline">Reset</button>
                 )}
               </div>
@@ -1389,11 +1215,12 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
           </div>
 
           {/* Right Content - Job Results */}
-          <div className="job-search-results col-span-1 lg:col-span-3" ref={jobResultsRef}>
+          <div role="region" aria-label="Job results" tabIndex={0} className="job-search-results col-span-1 lg:col-span-3" ref={jobResultsRef}>
             <div className="job-results-toolbar mb-4 flex items-center justify-between">
-              <p className="text-gray-600 text-sm">
+              <p className="text-gray-600 text-sm" aria-live="polite">
                 {loading ? 'Searching...' : (
-                  `${filteredJobs.length} results`
+                  filteredJobs.length === 0 ? '0 jobs' :
+                    `${(currentPage - 1) * jobsPerPage + 1} to ${Math.min(currentPage * jobsPerPage, filteredJobs.length)} of ${filteredJobs.length} jobs`
                 )}
               </p>
               
@@ -1433,30 +1260,32 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
           </div>
         ) : (
           <div className="space-y-6">
-            {Array.isArray(filteredJobs) && filteredJobs.slice((currentPage - 1) * jobsPerPage, currentPage * jobsPerPage).map((job) => (
+            {Array.isArray(filteredJobs) && filteredJobs.slice((currentPage - 1) * jobsPerPage, currentPage * jobsPerPage).map((job) => {
+              const jobId = getId(job);
+              const slug = typeof job.slug === 'string' ? job.slug.trim() : '';
+              const detailsPath = slug ? `/jobs/${encodeURIComponent(slug)}` : jobId ? `/job-detail?id=${encodeURIComponent(jobId)}` : '';
+              return (
             <div key={getId(job) || job.id} className="portal-job-card job-search-card">
               <div className="flex flex-col gap-3">
                 <div className="flex-1">
                   <div className="flex items-start mb-3">
                     <div className="flex-1">
-                      {/* Job title */}
-                      <h3><button type="button"
-                        className="text-xl font-bold text-gray-900 hover:text-blue-600 cursor-pointer mb-1"
-                        onClick={() => onNavigate && onNavigate('job-detail', { jobTitle: job.title || job.jobTitle, jobId: getId(job), companyName: job.company, jobData: job })}
-                      >
-                        {decodeHtmlEntities(job.title || job.jobTitle)}
-                      </button></h3>
-
-                      {/* Company logo + name row */}
-                      <div className="flex items-center gap-3 mb-2">
-                         <CompanyLogo
+                      <div className="mb-3 flex items-start justify-between gap-3">
+                        <div className="min-w-0 break-words">
+                          <h3>{detailsPath ? <Link to={detailsPath}
+                            className="mb-1 inline-block cursor-pointer text-left text-xl font-bold text-gray-900 hover:text-blue-600"
+                          >
+                            {decodeHtmlEntities(job.title || job.jobTitle)}
+                          </Link> : decodeHtmlEntities(job.title || job.jobTitle)}</h3>
+                          <span className="text-blue-600 font-semibold text-base">{job.company}</span>
+                        </div>
+                        <CompanyLogo
                           companyName={job.company || ''}
                           storedLogo={companyLogos[(job.company || '').toLowerCase()]}
                           website={companyWebsites[(job.company || '').toLowerCase()]}
-                          size={40}
-                          className="rounded-lg border border-gray-200"
+                          size={56}
+                          className="shrink-0 rounded-xl border border-gray-200 bg-white"
                         />
-                        <span className="text-blue-600 font-semibold text-base">{job.company}</span>
                       </div>
 
                       <div className="job-card-metadata flex flex-wrap items-center gap-3 mb-3">
@@ -1505,9 +1334,6 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
                             </span>
                           </div>
                         )}
-                        <div className="flex items-center gap-1 bg-purple-50 px-2 py-1 rounded-lg">
-                          <span className="text-xs font-medium text-purple-600">{formatDate(job.createdAt)}</span>
-                        </div>
                         {getPostingFreshness(job.createdAt) === 'new' && (
                           <span className="bg-green-500 text-white text-xs px-2 py-0.5 rounded-full font-bold">NEW</span>
                         )}
@@ -1535,7 +1361,12 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
                   </div>
                 </div>
 
-                <div className="job-card-actions">
+                <div className="job-card-actions items-center">
+                  {job.createdAt && (
+                    <p className="mr-auto basis-full text-sm text-slate-600 sm:basis-auto">
+                      Posted: {formatDate(job.createdAt)}
+                    </p>
+                  )}
                   {user?.type === 'candidate' && appliedJobIds.has(getId(job)) && (
                     <span className="flex items-center justify-center gap-1.5 bg-green-50 text-green-700 border border-green-200 px-3 py-2 rounded-lg text-sm font-medium min-h-[40px] w-full">
                       <span className="text-base leading-none">✅</span> Applied
@@ -1554,19 +1385,20 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
                       {savedJobIds.has(getId(job)) ? 'Saved' : 'Save'}
                     </button>
                   )}
-                  <button
-                    onClick={() => onNavigate && onNavigate('job-detail', { jobTitle: job.title || job.jobTitle, jobId: getId(job), companyName: job.company, jobData: job })}
-                    className="bg-blue-600 text-white px-3 py-2 rounded-lg font-semibold hover:bg-blue-700 transition-colors text-sm text-center min-h-[40px] w-full"
+                  {detailsPath && <Link
+                    to={detailsPath}
+                    className="inline-flex items-center justify-center bg-blue-600 text-white px-3 py-2 rounded-lg font-semibold hover:bg-blue-700 transition-colors text-sm text-center min-h-[40px] w-full"
                   >
                     View Details
-                  </button>
+                  </Link>}
                 </div>
               </div>
             </div>
-            ))}
+              );
+            })}
             
             {totalPages > 1 && (
-              <div className="flex justify-center items-center gap-3 py-6">
+              <div className="flex flex-wrap justify-center items-center gap-2 sm:gap-3 py-6">
                 <button onClick={() => handlePageChange(1)} disabled={currentPage === 1} className="p-2 rounded-lg border border-indigo-200 text-indigo-600 disabled:opacity-40 hover:bg-indigo-50 transition-colors" title="First page">&#171;</button>
                 <button onClick={() => handlePageChange(currentPage - 1)} disabled={currentPage === 1} className="p-2 rounded-lg border border-indigo-200 text-indigo-600 disabled:opacity-40 hover:bg-indigo-50 transition-colors" title="Previous page">&#8249;</button>
                 <span className="flex items-center gap-2 text-sm text-gray-700">
@@ -1580,6 +1412,37 @@ const JobListingsPage = ({ onNavigate, user, onLogout, searchParams: initialSear
           </div>
         )}
           </div>
+          <aside aria-label="Job search help" tabIndex={0} className="job-search-help space-y-4">
+            {(!user || user.type === 'candidate') && (
+              <section className="job-search-profile-card">
+                <div className="job-search-bot-stage" aria-hidden="true">
+                  <div className="job-search-bot">
+                    <span className="job-search-bot-face"><i /><i /></span>
+                  </div>
+                </div>
+                <h2 className="job-search-profile-title">
+                  Keep tabs on your job search
+                </h2>
+                <p className="job-search-profile-copy">
+                  Bookmark jobs to revisit later and check the status of applications you’ve submitted.
+                </p>
+                {onNavigate && (
+                  <button type="button" onClick={() => onNavigate(user ? 'my-jobs' : 'candidate-register')} className="job-search-profile-action flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold">
+                    {user ? 'View saved jobs' : 'Create a profile'}
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                )}
+              </section>
+            )}
+            <section className="rounded-xl border border-slate-200 bg-white p-5">
+              <h2 className="text-base font-semibold text-slate-900">Find the right role</h2>
+              <ul className="mt-3 space-y-3 text-sm text-slate-700">
+                <li className="flex gap-2"><Search className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />Search by job title, skill, or company.</li>
+                <li className="flex gap-2"><SlidersHorizontal className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />Narrow results by location, experience, or work mode.</li>
+                <li className="flex gap-2"><Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />Open a listing to review the requirements and apply.</li>
+              </ul>
+            </section>
+          </aside>
         </div>
         )}
       </div>

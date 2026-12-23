@@ -158,7 +158,7 @@ const WhyZyncJobsPage: React.FC<WhyZyncJobsPageProps> = ({ onNavigate, user, onL
         {/* CTA */}
         <div className="text-center bg-gradient-to-r from-blue-600 to-orange-500 text-white rounded-2xl p-12">
           <h2 className="text-3xl font-bold mb-4">Ready to Get Started?</h2>
-          <p className="text-lg mb-8 text-white/90">Join thousands of professionals and companies on ZyncJobs</p>
+          <p className="text-lg mb-8 text-white/90">Explore tools that help professionals find roles and employers connect with candidates</p>
           <div className="flex justify-center">
             <WorkButton
               text="Sign Up Now"

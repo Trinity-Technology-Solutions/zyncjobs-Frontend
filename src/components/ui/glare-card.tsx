@@ -72,6 +72,7 @@ export const GlareCard = ({
       className={cn("relative isolate [aspect-ratio:17/21] w-[320px] transition-transform delay-[var(--delay)] duration-[var(--duration)] ease-[var(--easing)] will-change-transform [contain:layout_style] [perspective:600px]", containerClassName)}
       ref={refElement}
       onPointerMove={(event) => {
+        if (event.pointerType === "touch") return;
         const rotateFactor = 0.4;
         const rect = event.currentTarget.getBoundingClientRect();
         const position = {
@@ -124,10 +125,10 @@ export const GlareCard = ({
             {children}
           </div>
         </div>
-        <div className="transition-background will-change-background grid h-full w-full opacity-[var(--opacity)] mix-blend-soft-light transition-opacity delay-[var(--delay)] duration-[var(--duration)] ease-[var(--easing)] [background:radial-gradient(farthest-corner_circle_at_var(--m-x)_var(--m-y),_rgba(147,197,253,0.38)_0%,_rgba(191,219,254,0.18)_26%,_rgba(255,255,255,0)_72%)] [clip-path:inset(0_0_1px_0_round_var(--radius))] [grid-area:1/1]" />
+        <div className="pointer-events-none transition-background will-change-background grid h-full w-full opacity-[var(--opacity)] mix-blend-soft-light transition-opacity delay-[var(--delay)] duration-[var(--duration)] ease-[var(--easing)] [background:radial-gradient(farthest-corner_circle_at_var(--m-x)_var(--m-y),_rgba(147,197,253,0.38)_0%,_rgba(191,219,254,0.18)_26%,_rgba(255,255,255,0)_72%)] [clip-path:inset(0_0_1px_0_round_var(--radius))] [grid-area:1/1]" />
         <div
           className="will-change-background after:grid-area-[inherit] after:bg-repeat-[inherit] after:bg-attachment-[inherit] after:bg-origin-[inherit] after:bg-clip-[inherit] relative grid h-full w-full opacity-[var(--opacity)] [background-blend-mode:hue_hue_hue_overlay] mix-blend-soft-light transition-opacity [background:var(--pattern),_var(--rainbow),_var(--diagonal),_var(--shade)] [clip-path:inset(0_0_1px_0_round_var(--radius))] [grid-area:1/1] after:bg-[inherit] after:[background-size:var(--foil-size),_200%_400%,_800%,_200%] after:[background-position:center,_0%_var(--bg-y),_calc(var(--bg-x)*_-1)_calc(var(--bg-y)*_-1),_var(--bg-x)_var(--bg-y)] after:[background-blend-mode:soft-light,_hue,_hard-light] after:mix-blend-soft-light after:content-['']"
-          style={{ ...backgroundStyle }}
+          style={{ ...backgroundStyle, pointerEvents: "none" }}
         />
       </div>
     </div>

@@ -18,6 +18,7 @@ import { apiFetch } from "../api/apiFetch";
 import Notification from "../components/Notification";
 import BackButton from "../components/BackButton";
 import ProfilePhotoEditor from "../components/ProfilePhotoEditor";
+import ImageWithFallback from "../components/ImageWithFallback";
 import { tokenStorage } from "../utils/tokenStorage";
 import { S3Service } from "../services/s3Service";
 import { validatePdfFile, PDF_ACCEPT_ATTRIBUTE } from "../utils/pdfFileValidation";
@@ -2008,20 +2009,18 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                 {/* Profile Header Card — LinkedIn style with cover */}
                 <div className="bg-white rounded-lg shadow-sm border border-[#e2e8f0] mb-4 sm:mb-6 overflow-hidden relative">
                   {/* Cover Photo */}
-                  <div className="relative h-32 sm:h-40 lg:h-52 bg-[#f8fafc] border-b border-[#e2e8f0] group">
-                    {user?.coverPhoto ? (
-                      <img
-                        src={user.coverPhoto}
-                        alt="Cover"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : null}
+                  <div className="relative h-28 sm:h-40 lg:h-52 bg-gradient-to-r from-slate-100 to-blue-50 border-b border-[#e2e8f0] group">
+                    <ImageWithFallback
+                      src={user?.coverPhoto}
+                      alt="Cover"
+                      className="w-full h-full object-cover"
+                    />
                     {/* Cover upload + remove buttons */}
                     {!readOnly && (
                       <React.Fragment><div className="absolute top-3 right-3 flex gap-2 z-10">
                         <label
                           className="bg-white/95 hover:bg-white p-2 rounded-full cursor-pointer shadow-sm border border-slate-200 hover:border-slate-300 text-slate-600 hover:text-[#2563eb] transition-all"
-                          title="Change cover photo"
+                          title="Change cover photo (JPG, JPEG, PNG, or WEBP, up to 5 MB)"
                         >
                           <svg
                             className="w-4 h-4"
@@ -2044,6 +2043,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                           </svg>
                           <input
                             type="file"
+                            aria-label="Upload cover photo, JPG, JPEG, PNG, or WEBP, up to 5 MB"
                             accept=".jpg,.jpeg,.png,.webp"
                             className="hidden"
                             onChange={(e) => {
@@ -2090,13 +2090,13 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                           </button>
                         )}
                       </div>
-                      <p className="text-xs text-slate-400 mt-1 text-right">Supported formats: JPG, JPEG, PNG, WEBP &mdash; Max 5 MB</p>
+                      <p className="hidden sm:block text-xs text-slate-400 mt-1 text-right">Supported formats: JPG, JPEG, PNG, WEBP &mdash; Max 5 MB</p>
                       </React.Fragment>
                     )}
                   </div>
 
                   {/* Profile photo overlapping cover */}
-                  <div className="px-6 pb-6">
+                  <div className="px-4 pb-5 sm:px-6 sm:pb-6">
                     <div className="flex items-end justify-between -mt-14 mb-4">
                       {/* Profile photo */}
                       <div className="relative flex-shrink-0">
@@ -2114,7 +2114,10 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                                       ? "#22c55e"
                                       : null;
                           return (
-                            <div
+                            <button
+                              type="button"
+                              aria-label="Edit profile photo"
+                              disabled={readOnly}
                               className="w-20 h-20 sm:w-28 sm:h-28 rounded-full overflow-hidden cursor-pointer bg-white"
                               style={{
                                 border: frameColor
@@ -2126,20 +2129,15 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                                 !readOnly && setShowPhotoEditor(true)
                               }
                             >
-                              {user?.profilePhoto ? (
-                                <img
-                                  src={user.profilePhoto}
-                                  alt="Profile"
-                                  className="w-full h-full rounded-full object-cover"
-                                />
-                              ) : (
-                                <div className="w-full h-full bg-slate-200 rounded-full flex items-center justify-center text-slate-600 font-semibold text-sm hover:bg-slate-300 transition-colors">
-                                  {!readOnly
-                                    ? "Add photo"
-                                    : user?.name?.charAt(0) || "?"}
-                                </div>
-                              )}
-                            </div>
+                              <ImageWithFallback
+                                src={user?.profilePhoto}
+                                alt="Profile"
+                                className="w-full h-full rounded-full object-cover"
+                                fallback={<span className="w-full h-full bg-slate-200 rounded-full flex items-center justify-center text-slate-600 font-semibold text-sm hover:bg-slate-300 transition-colors">
+                                  {(user?.name || user?.fullName || '?').charAt(0).toUpperCase()}
+                                </span>}
+                              />
+                            </button>
                           );
                         })()}
                         {user?.openToWork && (
@@ -2152,7 +2150,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
                     {/* Profile Info */}
                     <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div className="flex-1">
+                      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                         <div className="flex items-center space-x-2 mb-1">
                           <h1 className="text-2xl sm:text-3xl font-bold text-[#1e3a8a] tracking-tight">
                             {user?.name || user?.fullName || "Add your name"}
@@ -2365,7 +2363,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                         </div>
                       </div>
                       {!readOnly && (
-                        <div className="mt-2 flex max-w-full flex-wrap items-start gap-2 sm:mt-0">
+                        <div className="candidate-profile-imports mt-2 flex max-w-full flex-wrap items-start gap-2 sm:mt-0">
                           <button
                             onClick={() => {
                               setResumePopupFile(null);
@@ -2381,7 +2379,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                           <div className="max-w-full">
                             <LinkedInConnect
                               mode="modal"
-                              className="min-h-10 px-4 py-2 rounded-lg border border-[#bfdbfe] text-[#1e3a8a] bg-white hover:bg-[#eff6ff]"
+                              className="candidate-profile-linkedin min-h-10 px-4 py-2 rounded-lg border border-[#bfdbfe] text-[#1e3a8a] bg-white hover:bg-[#eff6ff]"
                               onImport={async (profile: LinkedInProfile) => {
                                 // Resolve email — user may be null if page just loaded after OAuth redirect
                                 const resolvedEmail =

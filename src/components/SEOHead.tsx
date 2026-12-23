@@ -3,10 +3,14 @@ import { useLocation } from 'react-router-dom';
 import { SEO_MAP } from '../config/pageSeo';
 
 const BASE = 'https://www.zyncjobs.com';
+const DEFAULT_SOCIAL_IMAGE = `${BASE}/images/zyncjobs-og-image.png`;
 const initialPathname = typeof window === 'undefined' ? '' : window.location.pathname;
 
 const SEOHead = () => {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const companyName = pathname.replace(/\/+$/, '') === '/company-details'
+    ? new URLSearchParams(search).get('company')?.trim()
+    : undefined;
 
   useEffect(() => {
     // The initial HTML carries noindex for direct requests to app-only URLs.
@@ -16,6 +20,15 @@ const SEOHead = () => {
     }
     if (pathname.startsWith('/jobs/') || pathname === '/job-detail') return;
     let seo = SEO_MAP[pathname] || SEO_MAP['/'];
+    let canonical = `${BASE}${pathname}`;
+
+    if (companyName) {
+      seo = {
+        title: `${companyName} | Company Profile & Jobs | ZyncJobs`,
+        description: `Explore ${companyName} on ZyncJobs. View the company profile, open jobs, and employee reviews.`,
+      };
+      canonical = `${BASE}/company-details?company=${encodeURIComponent(companyName)}`;
+    }
 
     // Fix /dashboard title based on actual user type
     if (pathname === '/dashboard') {
@@ -27,7 +40,6 @@ const SEOHead = () => {
         }
       } catch { /* use default */ }
     }
-    const canonical = `${BASE}${pathname}` || BASE;
 
     // Title
     document.title = seo.title;
@@ -42,19 +54,29 @@ const SEOHead = () => {
     if (!link) { link = document.createElement('link'); link.setAttribute('rel', 'canonical'); document.head.appendChild(link); }
     link.setAttribute('href', canonical);
 
-    // OG
-    let ogUrl = document.querySelector('meta[property="og:url"]') as HTMLMetaElement | null;
-    if (!ogUrl) { ogUrl = document.createElement('meta'); ogUrl.setAttribute('property', 'og:url'); document.head.appendChild(ogUrl); }
-    ogUrl.setAttribute('content', canonical);
-
-    let ogTitle = document.querySelector('meta[property="og:title"]') as HTMLMetaElement | null;
-    if (!ogTitle) { ogTitle = document.createElement('meta'); ogTitle.setAttribute('property', 'og:title'); document.head.appendChild(ogTitle); }
-    ogTitle.setAttribute('content', seo.title);
-
-    let ogDesc = document.querySelector('meta[property="og:description"]') as HTMLMetaElement | null;
-    if (!ogDesc) { ogDesc = document.createElement('meta'); ogDesc.setAttribute('property', 'og:description'); document.head.appendChild(ogDesc); }
-    ogDesc.setAttribute('content', seo.description);
-  }, [pathname]);
+    // Reset social tags that may have been set by a job detail page.
+    const socialTags = [
+      ['property', 'og:url', canonical],
+      ['property', 'og:title', seo.title],
+      ['property', 'og:description', seo.description],
+      ['property', 'og:image', DEFAULT_SOCIAL_IMAGE],
+      ['property', 'og:image:secure_url', DEFAULT_SOCIAL_IMAGE],
+      ['property', 'og:image:alt', 'ZyncJobs - AI-Powered Job Portal'],
+      ['name', 'twitter:url', canonical],
+      ['name', 'twitter:title', seo.title],
+      ['name', 'twitter:description', seo.description],
+      ['name', 'twitter:image', DEFAULT_SOCIAL_IMAGE],
+    ];
+    for (const [attribute, key, content] of socialTags) {
+      let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
+      if (!tag) {
+        tag = document.createElement('meta');
+        tag.setAttribute(attribute, key);
+        document.head.appendChild(tag);
+      }
+      tag.content = content;
+    }
+  }, [pathname, companyName]);
 
   return null;
 };

@@ -465,7 +465,7 @@ const MobileHamburgerMenu: React.FC<MobileHamburgerMenuProps> = ({
                     <>
                       <h4 className="font-bold text-gray-900 text-lg mb-2">Find the right opportunity</h4>
                       <p className="text-gray-600 text-sm leading-relaxed mb-4">
-                        Explore thousands of jobs and grow your career with us.
+                        Explore current job openings and grow your career with us.
                       </p>
                       <button
                         onClick={() => handleNavigation('job-listings')}

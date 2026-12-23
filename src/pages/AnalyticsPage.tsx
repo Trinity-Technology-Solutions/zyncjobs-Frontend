@@ -292,7 +292,7 @@ const AnalyticsPage: React.FC<AnalyticsPageProps> = ({ onNavigate, user, onLogou
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
               {/* Trend Chart */}
               <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
                   <h3 className="text-lg font-semibold text-gray-900">Trends Over Time</h3>
                   <AutocompleteCombobox
                     value={selectedMetric}
@@ -399,8 +399,8 @@ const AnalyticsPage: React.FC<AnalyticsPageProps> = ({ onNavigate, user, onLogou
               <div className="px-6 py-4 border-b border-gray-200">
                 <h3 className="text-lg font-semibold text-gray-900">Job Performance</h3>
               </div>
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
+              <div className="overflow-x-auto" role="region" aria-label="Job performance table" tabIndex={0}>
+                <table className="!table min-w-full divide-y divide-gray-200">
                   <thead className="bg-gray-50">
                     <tr>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">

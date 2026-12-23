@@ -1319,7 +1319,7 @@ export default function ResumeBuilderPage({ onNavigate, user }: Props) {
       {/* Workspace toolbar */}
       <div className="resume-builder-toolbar bg-white border-b border-gray-200 px-2 sm:px-3 py-1.5 flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
         {/* Mobile menu toggle */}
-        <button onClick={() => setShowMobileSidebar(true)} className="md:hidden p-1 rounded hover:bg-gray-100 text-gray-500">
+        <button onClick={() => setShowMobileSidebar(true)} aria-label="Open resume sections" className="md:hidden p-1 rounded hover:bg-gray-100 text-gray-500">
           <LayoutList className="w-4 h-4" />
         </button>
         <div className="flex items-center gap-1 min-w-0" style={{maxWidth: '180px'}}>
@@ -1388,10 +1388,11 @@ export default function ResumeBuilderPage({ onNavigate, user }: Props) {
               const lastId = sessionStorage.getItem('rb_activeId') || 'personal';
               setActiveIdPersisted(lastId);
             }}
+            aria-label="Resume editor"
             className={`px-2 py-1 text-[10px] sm:text-[11px] font-medium rounded-md transition-colors ${mode === 'editor' && !aiMode ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             <PenLine className="w-3 h-3 inline sm:mr-1" /><span className="hidden sm:inline">Editor</span>
           </button>
-          <button onClick={() => { setMode('quick-apply'); setQaStep(0); setAiMode(false); setShowSuggestions(false); }}
+          <button onClick={() => { setMode('quick-apply'); setQaStep(0); setAiMode(false); setShowSuggestions(false); }} aria-label="Quick Apply"
             className={`px-2 py-1 text-[10px] sm:text-[11px] font-medium rounded-md transition-colors ${mode === 'quick-apply' ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             <Send className="w-3 h-3 inline sm:mr-1" /><span className="hidden sm:inline">Quick Apply</span>
           </button>
@@ -1400,19 +1401,19 @@ export default function ResumeBuilderPage({ onNavigate, user }: Props) {
         <button onClick={() => { if (Date.now() - dropHandledRef.current < 100) return; fileInputRef.current?.click(); }} title="Import Resume" className="flex-shrink-0 flex items-center gap-1 px-2.5 py-1 text-[10px] font-medium border border-green-300 bg-green-50 rounded hover:bg-green-100 text-green-700 transition-colors">
           <Upload className="w-3 h-3" />Import
         </button>
-        <div className="hidden sm:flex items-center gap-1">
-          <div className="w-px h-4 bg-gray-200" />
-          <button onClick={downloadPDF} disabled={pdfLoading} title="Download PDF" className="hidden sm:flex items-center gap-1 px-2 py-1 text-[10px] font-medium border border-gray-200 rounded hover:bg-gray-50 text-gray-600 transition-colors disabled:opacity-50">
+        <div className="flex w-full flex-wrap items-center gap-1 sm:w-auto">
+          <div className="hidden sm:block w-px h-4 bg-gray-200" />
+          <button onClick={downloadPDF} disabled={pdfLoading} title="Download PDF" className="flex items-center gap-1 px-2 py-1 text-[10px] font-medium border border-gray-200 rounded hover:bg-gray-50 text-gray-600 transition-colors disabled:opacity-50">
             {pdfLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />} PDF
           </button>
-          <button onClick={downloadDOCX} title="Download DOCX" className="hidden sm:flex items-center gap-1 px-2 py-1 text-[10px] font-medium border border-gray-200 rounded hover:bg-gray-50 text-gray-600 transition-colors">
+          <button onClick={downloadDOCX} title="Download DOCX" className="flex items-center gap-1 px-2 py-1 text-[10px] font-medium border border-gray-200 rounded hover:bg-gray-50 text-gray-600 transition-colors">
             <FileDown className="w-3 h-3" /> DOCX
           </button>
           <div className="hidden sm:block w-px h-6 bg-gray-200 mx-1" />
-          <button onClick={() => setShowCompletion(true)} title="Finish" className="hidden sm:flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold bg-green-600 text-white rounded hover:bg-green-700 transition-colors">
+          <button onClick={() => setShowCompletion(true)} title="Finish" className="flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold bg-green-600 text-white rounded hover:bg-green-700 transition-colors">
             <CheckCircle2 className="w-3 h-3" /> Finish
           </button>
-          <button onClick={() => onNavigate?.('job-listings')} title="Browse jobs" className="hidden sm:flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors">
+          <button onClick={() => onNavigate?.('job-listings')} title="Browse jobs" className="flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors">
             <Send className="w-3 h-3" /> Apply
           </button>
         </div>
@@ -1430,7 +1431,7 @@ export default function ResumeBuilderPage({ onNavigate, user }: Props) {
 
         {/* COL 1: Sidebar nav */}
         <aside
-          className={`resume-builder-navigation ${showMobileSidebar ? 'fixed left-0 top-0 bottom-0 z-40 w-[280px]' : 'hidden'} md:flex ${sidebarOpen ? 'md:w-[280px]' : 'md:w-12'} bg-white border-r border-gray-200 flex-col transition-all duration-200 flex-shrink-0`}
+          className={`resume-builder-navigation ${showMobileSidebar ? 'fixed left-0 top-[var(--header-h)] bottom-0 z-40 flex w-[min(280px,90vw)] md:static' : 'hidden'} md:flex ${sidebarOpen ? 'md:w-[280px]' : 'md:w-12'} bg-white border-r border-gray-200 flex-col transition-all duration-200 flex-shrink-0`}
         >
           <button
             onClick={() => { setSidebarOpen(!sidebarOpen); setShowMobileSidebar(false); }}

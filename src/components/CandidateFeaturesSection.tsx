@@ -69,13 +69,13 @@ const AccordionCards: React.FC<{ onNavigate?: (page: string, params?: { tab?: st
         return (
           <GlareCard
             key={card.title}
-            containerClassName="h-full w-full !aspect-auto [--radius:16px]"
+            containerClassName="h-full min-w-0 w-full !aspect-auto ![--radius:16px]"
             className="h-full !bg-white"
           >
             <button
               type="button"
               onClick={() => onNavigate?.(card.action, card.params)}
-              className="group relative block min-h-[254px] w-full overflow-hidden rounded-2xl bg-white p-5 text-left transition-all duration-200 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-inset"
+              className="group relative flex h-full min-w-0 w-full flex-col items-start rounded-2xl bg-white p-5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-inset"
             >
               <div
                 className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100"
@@ -85,11 +85,11 @@ const AccordionCards: React.FC<{ onNavigate?: (page: string, params?: { tab?: st
                 <Icon size={19} strokeWidth={1.8} />
               </div>
               <span className="absolute right-4 top-4 text-xs font-semibold text-slate-300">0{index + 1}</span>
-              <div className="mt-7">
+              <div className="mt-4 w-full [overflow-wrap:anywhere] lg:mt-6">
                 <h3 className="text-base font-bold tracking-tight text-slate-900">{card.title}</h3>
                 <p className="mt-2 text-sm leading-6 text-slate-600">{card.desc}</p>
               </div>
-              <div className="absolute inset-x-5 bottom-5 flex items-center gap-1.5 text-sm font-semibold text-blue-600">
+              <div className="mt-auto flex items-center gap-1.5 pt-4 text-sm font-semibold text-blue-600">
                 Explore feature
                 <ArrowRight size={15} className="transition-transform duration-200 group-hover:translate-x-1" />
               </div>

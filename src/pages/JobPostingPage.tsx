@@ -285,7 +285,7 @@ const JobPostingPage: React.FC<JobPostingPageProps> = ({ onNavigate, user, mode 
     urgentNote: editJob?.urgentNote || '',
     nationalityRestriction: editJob?.nationalityRestriction || parsedData?.nationalityRestriction || '',
     hiringTimeline: '',
-    numberOfPeople: 0,
+    numberOfPeople: Number(editJob?.postingDetails?.numberOfPeople || 0),
     workAuth: editJob?.workAuth || parsedData?.workAuth || [],
     jobType: editJob?.type ? (Array.isArray(editJob.type) ? editJob.type : [editJob.type]) :
              editJob?.jobType ? (Array.isArray(editJob.jobType) ? editJob.jobType : [editJob.jobType]) :
@@ -335,6 +335,7 @@ const JobPostingPage: React.FC<JobPostingPageProps> = ({ onNavigate, user, mode 
       ...initial,
       ...(editJob?.postingDetails && typeof editJob.postingDetails === 'object' ? editJob.postingDetails : {}),
       ...(storedDraft?.jobData && typeof storedDraft.jobData === 'object' ? storedDraft.jobData : {}),
+      numberOfPeople: Number(storedDraft?.jobData?.numberOfPeople ?? initial.numberOfPeople) || 0,
       ...(isNewImport && {
         importedDescription: true,
         jobTitle: initial.jobTitle,
@@ -536,6 +537,10 @@ const JobPostingPage: React.FC<JobPostingPageProps> = ({ onNavigate, user, mode 
 
     setAutoSaveStatus('saving');
     autoSaveTimer.current = setTimeout(() => {
+      if (!Number.isSafeInteger(jobData.numberOfPeople) || jobData.numberOfPeople < 0) {
+        setAutoSaveStatus('error');
+        return;
+      }
       const workSetting = /^remote$/i.test(jobData.locationType) ? 'Remote'
         : /^hybrid$/i.test(jobData.locationType) ? 'Hybrid' : 'On-site';
       const languages = Array.isArray(jobData.language) ? jobData.language : jobData.language ? [jobData.language] : [];
@@ -1887,6 +1892,9 @@ Submit your application using the application options on this listing.`;
   const validateStep = (step: number): { isValid: boolean; message: string } => {
     switch (step) {
       case 1:
+        if (!Number.isSafeInteger(jobData.numberOfPeople) || jobData.numberOfPeople < 0) {
+          return { isValid: false, message: 'Enter a whole number of openings or leave it blank' };
+        }
         if (!jobData.jobTitle.trim()) return { isValid: false, message: 'Job title is required' };
         if (!jobData.jobLocation.trim()) return { isValid: false, message: 'Job location is required' };
         if (!jobData.jobCategory.trim()) return { isValid: false, message: 'Job category is required' };
@@ -2009,6 +2017,23 @@ Submit your application using the application options on this listing.`;
             placeholder="e.g. Software Engineer"
             required
             autoFocus
+          />
+        </div>
+
+        <div className="max-w-xs">
+          <label htmlFor="job-openings" className="mb-2 block text-sm font-medium text-gray-800">
+            Number of openings <span className="font-normal text-gray-500">(optional)</span>
+          </label>
+          <input
+            id="job-openings"
+            type="number"
+            min={1}
+            step={1}
+            inputMode="numeric"
+            placeholder="e.g. 3"
+            value={jobData.numberOfPeople || ''}
+            onChange={(event) => updateJobData('numberOfPeople', Number(event.target.value))}
+            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm"
           />
         </div>
         
@@ -2482,7 +2507,7 @@ Submit your application using the application options on this listing.`;
           <p className="text-gray-500 text-sm mb-6">You can skip this section or add pay information to attract more candidates.</p>
           
           <div className="flex flex-wrap gap-3 items-end">
-            <div style={{minWidth: '180px'}} className="flex-shrink-0">
+            <div className="w-full sm:w-[180px] sm:shrink-0">
               <AutocompleteCombobox
                 label="Show pay by"
                 value={jobData.payType}
@@ -2502,7 +2527,7 @@ Submit your application using the application options on this listing.`;
               />
             </div>
             
-            <div className="w-40 sm:w-44 flex-shrink-0">
+            <div className="w-full sm:w-44 sm:shrink-0">
               <AutocompleteCombobox
                 id="job-currency"
                 label="Currency"
@@ -2536,12 +2561,12 @@ Submit your application using the application options on this listing.`;
                 maxOptions={CURRENCIES.length}
                 openOnFocus
                 preserveValueOnSearch
-                dropdownClassName="left-0 w-72 sm:w-80 max-w-[calc(100vw-3rem)]"
+                dropdownClassName="left-0 w-full sm:w-80 max-w-[calc(100vw-3rem)]"
               />
             </div>
             
             {jobData.payType !== 'Maximum amount' && (
-              <div className="w-32">
+              <div className="min-w-0 flex-1 basis-28 sm:w-32 sm:flex-none">
                 <label className="block text-gray-600 text-sm mb-2">
                   {jobData.payType === 'Starting amount' ? 'Starting amount' : jobData.payType === 'Exact amount' ? 'Amount' : 'Minimum'}
                 </label>
@@ -2561,13 +2586,13 @@ Submit your application using the application options on this listing.`;
             )}
             
             {jobData.payType === 'Range' && (
-              <div className="flex items-end pb-2">
+              <div className="hidden sm:flex items-end pb-2">
                 <span className="text-gray-500">to</span>
               </div>
             )}
             
             {jobData.payType !== 'Starting amount' && jobData.payType !== 'Exact amount' && (
-              <div className="w-32">
+              <div className="min-w-0 flex-1 basis-28 sm:w-32 sm:flex-none">
                 <label className="block text-gray-600 text-sm mb-2">
                   {jobData.payType === 'Maximum amount' ? 'Upto (Maximum)' : 'Maximum'}
                 </label>
@@ -3518,6 +3543,11 @@ Submit your application using the application options on this listing.`;
   };
 
   const handleSubmit = async (questions: ScreeningQuestion[]) => {
+    if (!Number.isSafeInteger(jobData.numberOfPeople) || jobData.numberOfPeople < 0) {
+      setNotification({ type: 'error', message: 'Enter a whole number of openings or leave it blank', isVisible: true });
+      setCurrentStep(1);
+      return;
+    }
     // Check if user is logged in
     if (!user || !user.email) {
       setNotification({ type: 'error', message: 'You must be logged in to post a job', isVisible: true });

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import { API_ENDPOINTS } from '../config/env';
@@ -6,6 +7,7 @@ import { Search, MapPin, Users, Building2, Star, Briefcase, ArrowRight } from 'l
 import { getCompanyLogo } from '../utils/logoUtils';
 import CompanyLogo from '../components/CompanyLogo';
 import AutocompleteCombobox from '../components/AutocompleteCombobox';
+import { companyProfilePath } from '../utils/companyProfilePath';
 
 interface Company {
   _id?: string;
@@ -377,16 +379,13 @@ const CompaniesPage: React.FC<CompaniesPageProps> = ({ onNavigate, user, onLogou
       return matchesSearch && matchesIndustry && matchesLocation;
     });
 
-  const handleCompanyClick = (company: Company) => {
-    // Encode company name properly to avoid 500 errors
-    const encodedCompanyName = encodeURIComponent(company.name.trim());
-    console.log('🏢 Navigating to company:', company.name, 'Encoded:', encodedCompanyName);
-    
+  const handleCompanyClick = (event: React.MouseEvent<HTMLAnchorElement>, company: Company) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     localStorage.setItem('selectedCompany', JSON.stringify({
       ...company,
-      encodedName: encodedCompanyName
+      encodedName: encodeURIComponent(company.name.trim()),
     }));
-    onNavigate && onNavigate('company-details');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   if (loading) {
@@ -492,7 +491,7 @@ const CompaniesPage: React.FC<CompaniesPageProps> = ({ onNavigate, user, onLogou
               <article key={company._id || `${company.name}-${index}`} className="company-browse-card">
                 <div className="company-browse-card-heading">
                   <CompanyLogo companyName={company.name} storedLogo={company.logo || company.logoUrl} website={company.website} size={56} className="company-browse-logo" />
-                  <div><p>{company.industry || 'Company profile'}</p><h3><button type="button" onClick={() => handleCompanyClick(company)}>{company.name}</button></h3></div>
+                  <div><p>{company.industry || 'Company profile'}</p><h3><Link to={companyProfilePath(company.name)} onClick={event => handleCompanyClick(event, company)}>{company.name}</Link></h3></div>
                   {company.companyType && <span className="company-browse-type">{company.companyType}</span>}
                 </div>
                 <p className="company-browse-description">{company.tagline || company.description || 'Explore the company profile to learn more about this workplace.'}</p>
@@ -504,7 +503,7 @@ const CompaniesPage: React.FC<CompaniesPageProps> = ({ onNavigate, user, onLogou
                 {company.benefits && company.benefits.length > 0 && <div className="company-browse-benefits">{company.benefits.slice(0, 3).map((benefit, idx) => <span key={idx}>{benefit}</span>)}</div>}
                 <div className="company-browse-card-footer">
                   <span><Briefcase size={15} aria-hidden="true" />{company.openJobs || 0} open positions</span>
-                  <button type="button" onClick={() => handleCompanyClick(company)}>View company <ArrowRight size={16} aria-hidden="true" /></button>
+                  <Link to={companyProfilePath(company.name)} onClick={event => handleCompanyClick(event, company)}>View company <ArrowRight size={16} aria-hidden="true" /></Link>
                 </div>
               </article>
             ))}

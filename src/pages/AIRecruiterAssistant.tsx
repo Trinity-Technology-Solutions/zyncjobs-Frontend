@@ -638,7 +638,7 @@ return (
 
         <EmployerFeatureGuide feature="recruiter" />
         {/* Main Chat Area */}
-        <div className="flex-1 flex flex-col min-w-0" style={{ height: 'calc(100vh - 280px)' }}>
+        <div className="flex-1 flex flex-col min-w-0" style={{ height: 'max(480px, calc(100dvh - 280px))' }}>
 
           {/* Mobile Quick Actions */}
           {messages.length <= 1 && (

@@ -247,7 +247,7 @@ const EmployerCompleteProfilePage: React.FC<Props> = ({ onNavigate, user, onLogo
             originalConsoleError.apply(console, args);
           };
           
-          const response = await fetch(`${API}/companies/by-domain/${encodeURIComponent(domain)}`, {
+          const response = await apiFetch(`${API}/companies/by-domain/${encodeURIComponent(domain)}`, {
             method: 'GET',
             headers: {
               'Accept': 'application/json',
@@ -317,16 +317,14 @@ const EmployerCompleteProfilePage: React.FC<Props> = ({ onNavigate, user, onLogo
         if (companyData && (companyData.name || companyData.companyName)) {
           const currentUserDomain = currentUser.email?.split('@')[1]?.toLowerCase();
           const companyDomain = companyData.domain?.toLowerCase();
-          const companyEmail = companyData.employerEmail?.toLowerCase();
-          const currentUserEmail = currentUser.email?.toLowerCase();
           
           // Only merge if:
           // 1. The company domain matches the user's email domain, OR
-          // 2. The company's employer email matches the current user's email, OR
+          // 2. The backend confirms the signed-in user created the company, OR
           // 3. The company name matches what the user already has
           const shouldMerge = (
             (currentUserDomain && companyDomain === currentUserDomain) ||
-            (companyEmail === currentUserEmail) ||
+            companyData.isCompanyCreator === true ||
             (currentUser.companyName && 
              (companyData.name || companyData.companyName)?.toLowerCase() === currentUser.companyName?.toLowerCase())
           );
@@ -379,7 +377,6 @@ const EmployerCompleteProfilePage: React.FC<Props> = ({ onNavigate, user, onLogo
           } else {
             console.log('Found company data but it does not belong to current user - ignoring');
             console.log('Current user domain:', currentUserDomain, 'Company domain:', companyDomain);
-            console.log('Current user email:', currentUserEmail, 'Company email:', companyEmail);
           }
         } else {
           console.log('No existing company data found in backend - using registration data only');

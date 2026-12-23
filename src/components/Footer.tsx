@@ -90,7 +90,7 @@ const Footer: React.FC<FooterProps> = ({ onNavigate, user }) => {
         <nav className="portal-footer-links" aria-label="Footer navigation">
           {!isEmployer && (
           <div>
-            <h4 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 text-gray-900" id="footer-jobseekers">For Job Seekers</h4>
+            <div className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 text-gray-900" id="footer-jobseekers">For Job Seekers</div>
             <ul className="space-y-2.5 sm:space-y-3" aria-labelledby="footer-jobseekers">
               {jobSeekerLinks.map((link, index) => (
                 <li key={index}>
@@ -109,7 +109,7 @@ const Footer: React.FC<FooterProps> = ({ onNavigate, user }) => {
           {/* For Employers — hidden on candidate-facing pages */}
           {!isCandidate && (
           <div>
-            <h4 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 text-gray-900" id="footer-employers">For Employers</h4>
+            <div className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 text-gray-900" id="footer-employers">For Employers</div>
             <ul className="space-y-2.5 sm:space-y-3" aria-labelledby="footer-employers">
               {employerLinks.map((link, index) => (
                 <li key={index}>
@@ -127,7 +127,7 @@ const Footer: React.FC<FooterProps> = ({ onNavigate, user }) => {
           
           {resourceLinks.length > 0 && (
           <div>
-            <h4 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 text-gray-900" id="footer-resources">Resources</h4>
+            <div className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 text-gray-900" id="footer-resources">Resources</div>
             <ul className="space-y-2.5 sm:space-y-3" aria-labelledby="footer-resources">
               {resourceLinks.map((link, index) => (
                 <li key={index}>
@@ -145,7 +145,7 @@ const Footer: React.FC<FooterProps> = ({ onNavigate, user }) => {
           )}
           
           <div>
-            <h4 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 text-gray-900" id="footer-company">Company</h4>
+            <div className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 text-gray-900" id="footer-company">Company</div>
             <ul className="space-y-2.5 sm:space-y-3" aria-labelledby="footer-company">
               {companyLinks.map((link, index) => (
                 <li key={index}>
