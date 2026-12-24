@@ -6,7 +6,7 @@ import {
   Menu 
 } from 'lucide-react';
 import { useJobAlertStore } from '../hooks/useJobAlertStore';
-import { io } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { API_ENDPOINTS, config } from '../config/env';
 import { useSiteSettings } from '../store/useSiteSettings';
 import { useNavigation, CAREER_RESOURCE_URLS } from '../store/useNavigation';
@@ -17,6 +17,7 @@ import MobileHamburgerMenu from './MobileHamburgerMenu';
 import CandidateNotificationBell from './CandidateNotificationBell';
 import { useApplicationNotifications } from '../hooks/useApplicationNotifications';
 import EmployerAvatar, { type EmployerIdentity } from './EmployerAvatar';
+import ImageWithFallback from './ImageWithFallback';
 import { getUserFromStorage } from '../utils/userStorage';
 
 
@@ -65,7 +66,7 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
   }));
   const profileAvatar = user?.type === 'employer'
     ? <EmployerAvatar account={employerIdentity} className="portal-profile-avatar bg-white text-xs" />
-    : <span className="portal-profile-avatar">{profilePhoto ? <img src={profilePhoto} alt="" /> : <UserCircle size={26} strokeWidth={1.5} aria-hidden="true" />}</span>;
+    : <span className="portal-profile-avatar"><ImageWithFallback src={profilePhoto} alt="" fallback={<UserCircle size={26} strokeWidth={1.5} aria-hidden="true" />} /></span>;
   const candidateNotifications = useApplicationNotifications(user?.type === 'candidate' ? userEmail : undefined);
   const notificationBell = user?.type === 'candidate' ? (
     <div className="portal-notifications">
@@ -100,6 +101,7 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
       const element = target instanceof HTMLElement ? target : null;
       if (!isDocument && (!element || !element.closest('#main-content, .employer-candidate-profile'))) return;
       if (element?.closest('.zync-site-header, .zync-chat-window, [role="dialog"]')) return;
+      if (element?.closest('.job-search-filter-rail, .job-search-help')) return;
       const y = isDocument ? window.scrollY : element!.scrollTop;
       const previous = positions.get(target) ?? 0;
       if (Math.abs(y - previous) < 8 && y > 80) return;
@@ -138,16 +140,15 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
   // Employer context = employer logged in OR on an employer-facing page
   const isEmployerContext = user?.type === 'employer' || isEmployerPagePath(currentPath);
 
-  // Secret typed sequence to reveal admin login
+  // Keyboard shortcut to reveal the admin sign-in link.
   useEffect(() => {
-    const secret = import.meta.env.VITE_ADMIN_SECRET || '';
-    if (!secret) return;
+    const shortcut = import.meta.env.VITE_ADMIN_SECRET?.trim().toLowerCase() || 'zyncadmin';
     let buffer = '';
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!e.key || e.key.length > 1) return;
       buffer += e.key.toLowerCase();
-      if (buffer.length > secret.length) buffer = buffer.slice(-secret.length);
-      if (buffer === secret) {
+      if (buffer.length > shortcut.length) buffer = buffer.slice(-shortcut.length);
+      if (buffer === shortcut) {
         setAdminUnlocked(true);
         setIsDropdownOpen(true);
         buffer = '';
@@ -395,7 +396,8 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
     fetchNotifications();
     
     // Socket.io real-time analytics — only connect if backend is reachable
-    let socket: any = null;
+    let socket: Socket | null = null;
+    let socketDisposed = false;
     if (user?.type === 'candidate' || user?.type !== 'employer') {
       try {
         const userData = localStorage.getItem('user');
@@ -404,14 +406,17 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
           const userEmail = parsedUser.email;
           if (userEmail) {
             const backendUrl = config.SOCKET_URL;
-            socket = io(backendUrl, {
-              transports: ['websocket', 'polling'],
-              reconnection: false,
-              timeout: 3000,
-            });
-            socket.on('connect', () => {});
-            socket.on('connect_error', () => { socket.disconnect(); });
-            socket.on(`analytics_update:${userEmail}`, () => { fetchProfileMetrics(); });
+            void import('socket.io-client').then(({ io }) => {
+              if (socketDisposed) return;
+              const connection = io(backendUrl, {
+                transports: ['websocket', 'polling'],
+                reconnection: false,
+                timeout: 3000,
+              });
+              socket = connection;
+              connection.on('connect_error', () => connection.disconnect());
+              connection.on(`analytics_update:${userEmail}`, () => { fetchProfileMetrics(); });
+            }).catch(() => {});
           }
         }
       } catch { /* socket unavailable in dev — safe to ignore */ }
@@ -441,7 +446,8 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
     const metricsInterval = setInterval(fetchProfileMetrics, 30000); // Refresh metrics every 30s
     
     return () => {
-      if (socket) socket.disconnect();
+      socketDisposed = true;
+      socket?.disconnect();
       window.removeEventListener('analyticsRefresh', handleAnalyticsRefresh);
       window.removeEventListener('jobDeleted', handleJobDeleted);
       window.removeEventListener('focus', handleWindowFocus);
@@ -469,17 +475,19 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
         {/* Slide-in Panel from Right Edge */}
         <div
           ref={panelRef}
-          className={`fixed top-0 right-0 bottom-0 h-full w-full sm:w-[420px] max-w-full bg-white z-[9999] shadow-2xl flex flex-col transform transition-transform duration-300 ease-out ${
+          className={`account-profile-drawer fixed top-0 right-0 h-dvh w-full sm:w-[420px] max-w-full bg-white z-[9999] shadow-2xl flex flex-col transform transition-transform duration-300 ease-out ${
             isDropdownOpen ? 'translate-x-0' : 'translate-x-full'
           }`}
           role="dialog"
           aria-modal="true"
           aria-label="User Profile"
+          aria-hidden={!isDropdownOpen}
+          inert={isDropdownOpen ? undefined : ''}
         >
           {/* Header Bar */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white/95 backdrop-blur flex-shrink-0">
             <div>
-              <h2 className="text-base font-bold text-gray-900 tracking-tight">Account Profile</h2>
+              <div className="text-base font-bold text-gray-900 tracking-tight">Account Profile</div>
               <p className="text-xs text-gray-500">Manage your profile & preferences</p>
             </div>
             <button
@@ -492,31 +500,28 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
           </div>
 
           {/* Scrollable Content */}
-          <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain divide-y divide-gray-100">
             {/* User Identity Hero Section */}
             <div className="p-6 bg-gradient-to-br from-blue-50/50 via-slate-50/30 to-white">
               <div className="flex items-start gap-4">
                 <div className="relative flex-shrink-0">
                   {user.type === 'employer' ? (
                     <EmployerAvatar account={employerIdentity} className="block w-16 h-16 p-1 rounded-full overflow-hidden bg-white ring-4 ring-white shadow-md" />
-                  ) : profilePhoto ? (
-                    <img 
+                  ) : (
+                    <ImageWithFallback
                       src={profilePhoto} 
                       alt={displayName} 
                       className="w-16 h-16 rounded-full object-cover ring-4 ring-white shadow-md"
+                      fallback={<div className="portal-profile-fallback w-16 h-16 rounded-full flex items-center justify-center ring-4 ring-white"><UserCircle size={52} strokeWidth={1.5} aria-hidden="true" /></div>}
                     />
-                  ) : (
-                    <div className="portal-profile-fallback w-16 h-16 rounded-full flex items-center justify-center ring-4 ring-white">
-                      <UserCircle size={52} strokeWidth={1.5} aria-hidden="true" />
-                    </div>
                   )}
                   <span className="absolute bottom-0 right-0 w-4 h-4 bg-emerald-500 rounded-full border-2 border-white ring-2 ring-emerald-400/20" title="Online" />
                 </div>
 
                 <div className="min-w-0 flex-1 pt-0.5">
-                  <h3 className="font-bold text-gray-900 text-lg truncate leading-tight">
+                  <div className="font-bold text-gray-900 text-lg truncate leading-tight">
                     {displayName}
-                  </h3>
+                  </div>
                   {userEmail && (
                     <p className="text-xs text-gray-500 truncate mt-1">
                       {userEmail}
@@ -548,12 +553,12 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
 
             {/* Profile Performance Section (Last 90 Days) */}
             <div className="p-6 bg-gray-50/40">
-              <div className="flex items-center justify-between mb-3">
-                <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider">Profile Performance</h4>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="text-xs font-bold text-gray-800 uppercase tracking-wider">Profile Performance</div>
                 <span className="text-[11px] font-medium text-gray-400 bg-gray-100 px-2 py-0.5 rounded-md">Last 90 days</span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="account-profile-metrics grid gap-3">
                 {user.type === 'employer' ? (
                   <>
                     <button
@@ -810,7 +815,7 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
           </div>
 
           {/* Sticky Footer */}
-          <div className="p-4 sm:p-5 border-t border-gray-100 bg-gray-50/80 flex-shrink-0">
+          <div className="account-profile-footer p-4 sm:p-5 border-t border-gray-100 bg-gray-50/80 flex-shrink-0">
             <button
               onClick={() => {
                 setIsDropdownOpen(false);
@@ -1066,8 +1071,7 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
             {notificationBell}
             {user && (
               <div className="relative" ref={mobileDropdownRef}>
-                <button type="button" onClick={() => setIsDropdownOpen(!isDropdownOpen)} className="portal-profile-pill" aria-expanded={isDropdownOpen} aria-haspopup="true" aria-label={`Open profile menu for ${displayName}`}>
-                  <Menu size={20} strokeWidth={1.6} aria-hidden="true" />
+                <button type="button" onClick={() => setIsDropdownOpen(!isDropdownOpen)} className="portal-profile-pill portal-profile-pill-mobile" aria-expanded={isDropdownOpen} aria-haspopup="dialog" aria-label={`Open profile menu for ${displayName}`}>
                   {profileAvatar}
                   {user.type === 'candidate' && alertUnread > 0 && <span className="portal-profile-count">{alertUnread > 9 ? '9+' : alertUnread}</span>}
                 </button>

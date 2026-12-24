@@ -1,3 +1,4 @@
+import { resolveJobBannerUrl } from '../utils/jobBannerUrl';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Upload, X, ZoomIn, ZoomOut, Check, AlertCircle, Image as ImageIcon, Trash2, Link } from 'lucide-react';
 import { API_ENDPOINTS } from '../config/env';
@@ -23,15 +24,13 @@ function JobBannerUploader({ currentBanner, onChange, onRemove }: JobBannerUploa
   const [showCropper, setShowCropper] = useState(false);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
   const [isUrlBlob, setIsUrlBlob] = useState(false); // true = object URL (needs revoke), false = external URL
-  const [bannerUrl, setBannerUrl] = useState(currentBanner || '');
+  const bannerUrl = resolveJobBannerUrl(currentBanner || '');
+  const [failedBanner, setFailedBanner] = useState('');
+  const bannerFailed = Boolean(bannerUrl && failedBanner === bannerUrl);
   const [urlInput, setUrlInput] = useState('');
   const [urlError, setUrlError] = useState<string | null>(null);
   const [urlValidating, setUrlValidating] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setBannerUrl(currentBanner || '');
-  }, [currentBanner]);
 
   // Revoke object URLs on cleanup
   useEffect(() => {
@@ -113,8 +112,14 @@ function JobBannerUploader({ currentBanner, onChange, onRemove }: JobBannerUploa
 
       const result = await response.json();
       if (result.fileUrl) {
-        setBannerUrl(result.fileUrl);
-        onChange(result.fileUrl);
+        const url = resolveJobBannerUrl(result.fileUrl);
+        const image = new Image();
+        image.src = url;
+        await image.decode().catch(() => {
+          throw new Error('The uploaded banner could not be loaded. Please try another image or select a preset.');
+        });
+        setFailedBanner('');
+        onChange(url);
       } else {
         throw new Error('No URL returned from upload');
       }
@@ -126,7 +131,7 @@ function JobBannerUploader({ currentBanner, onChange, onRemove }: JobBannerUploa
   };
 
   const handleRemove = () => {
-    setBannerUrl('');
+    setFailedBanner('');
     setUrlInput('');
     setUrlError(null);
     setError(null);
@@ -181,12 +186,16 @@ function JobBannerUploader({ currentBanner, onChange, onRemove }: JobBannerUploa
       {bannerUrl && !showCropper && !uploading ? (
         <div className="relative rounded-lg overflow-hidden bg-gray-900 group">
           <img
+            key={bannerUrl}
             src={bannerUrl}
+            onError={() => setFailedBanner(bannerUrl)}
+            hidden={bannerFailed}
             alt="Job banner"
             className="w-full h-36 object-cover opacity-80"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-blue-900/40 to-purple-900/30" />
-          <div className="absolute top-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+          {bannerFailed && <p role="alert" className="flex h-36 items-center px-4 text-sm text-white">Banner unavailable. Replace it or choose a preset.</p>}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-blue-900/40 to-purple-900/30" />
+          <div className="absolute top-2 right-2 flex gap-2 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -391,6 +400,18 @@ function CropModal({ src, onClose, onApply }: CropModalProps) {
     setOffset(prev => clampOffset(prev.x, prev.y, newZoom));
   };
 
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const handleWheel = (event: WheelEvent) => {
+      if (event.cancelable) event.preventDefault();
+      if (event.deltaY !== 0) changeZoom(event.deltaY < 0 ? 0.05 : -0.05);
+    };
+    canvas.addEventListener('wheel', handleWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', handleWheel);
+  });
+
+
   const resetZoom = () => {
     const img = imgRef.current;
     if (!img) return;
@@ -413,10 +434,16 @@ function CropModal({ src, onClose, onApply }: CropModalProps) {
     const x = (OUT_W - drawW) / 2 + offset.x * scale;
     const y = (OUT_H - drawH) / 2 + offset.y * scale;
     ctx.drawImage(img, x, y, drawW, drawH);
-    offscreen.toBlob(blob => {
-      if (blob) onApply(blob);
+    try {
+      offscreen.toBlob(blob => {
+        if (blob) onApply(blob);
+        else setCropError('Unable to crop this image. Try uploading the file directly.');
+        setApplying(false);
+      }, 'image/jpeg', 0.88);
+    } catch {
+      setCropError('This image host blocks cropping. Download the image and upload the file directly.');
       setApplying(false);
-    }, 'image/jpeg', 0.88);
+    }
   };
 
   return (
@@ -463,7 +490,6 @@ function CropModal({ src, onClose, onApply }: CropModalProps) {
                   onTouchStart={handleTouchStart}
                   onTouchMove={handleTouchMove}
                   onTouchEnd={handleMouseUp}
-                  onWheel={e => { e.preventDefault(); changeZoom(e.deltaY < 0 ? 0.05 : -0.05); }}
                 />
                 {!imgLoaded && (
                   <div className="absolute inset-0 flex items-center justify-center bg-gray-100">

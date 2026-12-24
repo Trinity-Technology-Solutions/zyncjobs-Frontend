@@ -1,3 +1,4 @@
+import { candidateJourneySteps, candidateJourney } from '../config/candidateHomeContent';
 import React, { useState, useRef, useEffect } from 'react';
 import './HowItWorks.css';
 import { ArrowRight, Bookmark, MessageSquareText, UserPlus, FileText, Search, Check, Sparkles, Briefcase, CalendarClock, ChevronLeft, ChevronRight, BadgeCheck } from 'lucide-react';
@@ -6,36 +7,7 @@ interface HowItWorksProps {
   onNavigate?: (page: string) => void;
 }
 
-const steps = [
-  {
-    id: '01', label: 'Create your account', icon: UserPlus,
-    title: 'Start with a profile that tells your story.',
-    page: 'candidate-register', cta: 'Create free account',
-    desc: 'Bring your skills and experience together. Save the roles you love and discover recommendations built around you.',
-    bullets: ['Create your free account', 'Save jobs and track applications', 'Get personalised job recommendations'],
-  },
-  {
-    id: '02', label: 'Find your fit', icon: Search,
-    title: 'Find work that fits your ambitions.',
-    page: 'job-listings', cta: 'Explore jobs',
-    desc: 'Explore opportunities based on your skills, location, and preferences. Focus your search on the roles that matter to you.',
-    bullets: ['Discover roles matched to your skills', 'Filter by location, salary, and job type', 'Compare opportunities in one place'],
-  },
-  {
-    id: '03', label: 'Build your resume', icon: FileText,
-    title: 'Make your first impression count.',
-    page: 'resume-builder', cta: 'Build my resume',
-    desc: 'Create or upload your resume, understand its ATS score, and get practical suggestions to make your experience stand out.',
-    bullets: ['Build a resume or upload your own', 'Get an ATS score and improvement tips', 'Tailor your resume to each opportunity'],
-  },
-  {
-    id: '04', label: 'Apply & track', icon: Briefcase,
-    title: 'Take the next step with confidence.',
-    page: 'job-listings', cta: 'Start applying',
-    desc: 'Apply for your next role and follow your application through each stage. Keep your opportunities organised as your search moves forward.',
-    bullets: ['Apply with your profile and resume', 'Follow your application status', 'Stay updated as employers respond'],
-  },
-];
+const steps = candidateJourneySteps.map((step, index) => ({ ...step, icon: [UserPlus, Search, FileText, Briefcase][index] }));
 
 const HowItWorks: React.FC<HowItWorksProps> = ({ onNavigate }) => {
   const [active, setActive] = useState(0);
@@ -114,9 +86,9 @@ const HowItWorks: React.FC<HowItWorksProps> = ({ onNavigate }) => {
       <div ref={stageRef} className="journey-stage">
         <div className="journey-header">
           <div>
-            <span className="journey-eyebrow">HOW ZYNCJOBS WORKS</span>
-            <h2 id="journey-heading">Your dream job is just <span>4 steps away.</span></h2>
-            <p>From your first profile to your next opportunity. A simpler way to move your career forward.</p>
+            <span className="journey-eyebrow">{candidateJourney.label}</span>
+            <h2 id="journey-heading">{candidateJourney.title} <span>{candidateJourney.highlight}</span></h2>
+            <p>{candidateJourney.description}</p>
           </div>
           <span className="journey-header-note"><Sparkles size={16} /> Scroll to explore your journey</span>
         </div>

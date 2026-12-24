@@ -19,7 +19,7 @@ const CallToAction: React.FC<CallToActionProps> = ({ onNavigate }) => {
 
         {/* Subtext */}
         <p className="text-gray-600 text-sm sm:text-base md:text-lg lg:text-xl mb-6 sm:mb-8 max-w-2xl mx-auto leading-relaxed">
-          Join thousands of professionals using AI-powered job matching to land better roles.
+          Use AI-powered job matching to explore roles that fit your skills and career goals.
         </p>
 
         {/* Buttons */}

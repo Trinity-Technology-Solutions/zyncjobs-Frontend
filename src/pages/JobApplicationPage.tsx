@@ -1,3 +1,4 @@
+import { ScreeningDrawer, type ScreeningAnswers, type ScreeningQuestion } from '../components/ScreeningDrawer';
 import React, { useState, useEffect } from 'react';
 import { User, FileText, Send, CheckCircle, Upload, Briefcase, MapPin, Building2, AlertCircle } from 'lucide-react';
 import BackButton from '../components/BackButton';
@@ -21,6 +22,8 @@ const JobApplicationPage: React.FC<JobApplicationPageProps> = ({ onNavigate, use
   const [resumeFileName, setResumeFileName] = useState('');
   const [resumeUrl, setResumeUrl] = useState('');
   const [resumeSkills, setResumeSkills] = useState<string[]>([]);
+  const [screeningError, setScreeningError] = useState('');
+  const [screening, setScreening] = useState<ScreeningQuestion[] | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [alreadyApplied, setAlreadyApplied] = useState(false);
@@ -153,7 +156,9 @@ const JobApplicationPage: React.FC<JobApplicationPageProps> = ({ onNavigate, use
     }
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (screeningAnswers?: ScreeningAnswers) => {
+    if (submitting) return;
+    setScreeningError('');
     if (!resumeUrl) {
       window.dispatchEvent(new CustomEvent('zync:alert', { detail: { message: 'Please upload your resume before submitting.' } }));
       return;
@@ -174,6 +179,7 @@ const JobApplicationPage: React.FC<JobApplicationPageProps> = ({ onNavigate, use
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           jobId,
+          screeningAnswers,
           candidateId: userData._id || userData.id,
           candidateName: profile?.name || userData.name || userData.fullName,
           candidateEmail: userData.email,
@@ -186,16 +192,25 @@ const JobApplicationPage: React.FC<JobApplicationPageProps> = ({ onNavigate, use
         }),
       });
       const result = await res.json();
+      if (res.status === 409 && result.code === 'SCREENING_REQUIRED' && Array.isArray(result.questions)) {
+        setScreening(result.questions);
+        if (screeningAnswers) setScreeningError(result.error);
+        return;
+      }
       if (res.ok) {
+        setScreening(null);
         setSubmitted(true);
         sessionStorage.removeItem('selectedJob');
         localStorage.removeItem('selectedJob');
         window.dispatchEvent(new CustomEvent('zync:alert', { detail: { message: '🎉 Application submitted successfully!' } }));
       } else {
-        window.dispatchEvent(new CustomEvent('zync:alert', { detail: { message: result.error || 'Submission failed. Please try again.' } }));
+        const message = result.error || 'Submission failed. Please try again.';
+        if (screeningAnswers) setScreeningError(message);
+        else window.dispatchEvent(new CustomEvent('zync:alert', { detail: { message } }));
       }
     } catch {
-      window.dispatchEvent(new CustomEvent('zync:alert', { detail: { message: 'Network error. Please try again.' } }));
+      if (screeningAnswers) setScreeningError('Network error. Please try again.');
+      else window.dispatchEvent(new CustomEvent('zync:alert', { detail: { message: 'Network error. Please try again.' } }));
     } finally {
       setSubmitting(false);
     }
@@ -247,6 +262,7 @@ const JobApplicationPage: React.FC<JobApplicationPageProps> = ({ onNavigate, use
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col">
       <Header onNavigate={onNavigate} user={user} onLogout={onLogout} />
+      {screening && <ScreeningDrawer title={jobTitle} questions={screening} error={screeningError} busy={submitting} onClose={() => setScreening(null)} onSubmit={handleSubmit} />}
 
       {/* White card with space on sides — same as MyJobsPage */}
       <div className="flex-1 mx-4 my-4 bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col">
@@ -387,7 +403,7 @@ const JobApplicationPage: React.FC<JobApplicationPageProps> = ({ onNavigate, use
             {/* Submit */}
             <div className="pb-4">
               <button
-                onClick={handleSubmit}
+                onClick={() => void handleSubmit()}
                 disabled={submitting || !resumeUrl || submitted}
                 className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed text-white py-4 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 shadow-sm"
               >

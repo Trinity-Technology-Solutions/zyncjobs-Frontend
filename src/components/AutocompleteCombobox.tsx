@@ -36,6 +36,9 @@ export interface AutocompleteComboboxProps {
   value: string;
   onChange: (value: string) => void;
   selectedLabel?: string;
+  freeText?: boolean;
+  onSubmit?: () => void;
+  ariaLabel?: string;
   onBlur?: () => void;
   options: ComboboxOption[];
   allowCustom?: boolean;
@@ -56,6 +59,8 @@ export interface AutocompleteComboboxProps {
   openOnFocus?: boolean;
   preserveValueOnSearch?: boolean;
   dropdownClassName?: string;
+  emptyMessage?: string;
+  filterOptions?: boolean;
   renderOption?: (option: ComboboxOption, isSelected: boolean) => React.ReactNode;
 }
 
@@ -66,6 +71,9 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
   value,
   onChange,
   selectedLabel,
+  freeText = false,
+  onSubmit,
+  ariaLabel,
   onBlur,
   options: allOptions = [],
   allowCustom = false,
@@ -86,6 +94,8 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
   openOnFocus = false,
   preserveValueOnSearch = false,
   dropdownClassName = '',
+  emptyMessage,
+  filterOptions = true,
   renderOption,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -110,7 +120,7 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
   const listboxId = `${comboboxId}-listbox`;
   const inputId = `${comboboxId}-input`;
 
-  const effectiveMaxOptions = dataSource ? Math.max(maxOptions, 500) : maxOptions;
+  const effectiveMaxOptions = dataSource ? (freeText ? maxOptions : Math.max(maxOptions, 500)) : maxOptions;
 
   useEffect(() => {
     if (!dataSource) return;
@@ -162,19 +172,19 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
   }, [allOptions, backendOptions, dataSource]);
 
   const filteredOptions = useMemo<ComboboxOptionWithMeta[]>(() => {
-    const activeQuery = preserveValueOnSearch && !isSearching ? '' : searchQuery;
+    const activeQuery = freeText ? value : preserveValueOnSearch && !isSearching ? '' : searchQuery;
     const opts = mergedOptions
       .filter(opt => !opt.disabled)
       .filter(opt =>
-        !activeQuery ||
+        !filterOptions || !activeQuery ||
         opt.label.toLowerCase().includes(activeQuery.toLowerCase()) ||
         opt.value.toLowerCase().includes(activeQuery.toLowerCase())
       );
     return opts.slice(0, effectiveMaxOptions);
-  }, [searchQuery, isSearching, preserveValueOnSearch, mergedOptions, effectiveMaxOptions]);
+  }, [searchQuery, isSearching, preserveValueOnSearch, mergedOptions, effectiveMaxOptions, freeText, value, filterOptions]);
 
-  const showDropdown = (preserveValueOnSearch ? isSearching && searchQuery.length > 0 : searchQuery.length > 0)
-    ? (filteredOptions.length > 0 || (allowCustom) || isLoading)
+  const showDropdown = freeText || (preserveValueOnSearch ? isSearching && searchQuery.length > 0 : searchQuery.length > 0)
+    ? (filteredOptions.length > 0 || allowCustom || isLoading || Boolean(emptyMessage))
     : (chevronOpened && filteredOptions.length > 0);
 
   const selectOption = useCallback((option: ComboboxOptionWithMeta) => {
@@ -237,6 +247,12 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
         if (isOpen && highlightedIndex >= 0 && options[highlightedIndex]) {
           e.preventDefault();
           selectOption(options[highlightedIndex]);
+        } else if (freeText) {
+          closeDropdown();
+          if (onSubmit) {
+            e.preventDefault();
+            onSubmit();
+          }
         } else if (isOpen && allowCustom && searchQuery.trim()) {
           e.preventDefault();
           handleCustomCreate();
@@ -247,6 +263,7 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
       }
       case 'Backspace':
       case 'Delete': {
+        if (freeText) break;
         if (preserveValueOnSearch) {
           if (!isSearching) {
             e.preventDefault();
@@ -268,6 +285,10 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
         break;
       }
       case 'Tab': {
+        if (freeText) {
+          closeDropdown();
+          break;
+        }
         if (isOpen && highlightedIndex >= 0 && options[highlightedIndex]) {
           e.preventDefault();
           selectOption(options[highlightedIndex]);
@@ -292,11 +313,14 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
       default:
         break;
     }
-  }, [isOpen, filteredOptions, highlightedIndex, openDropdown, closeDropdown, selectOption, allowCustom, searchQuery, handleCustomCreate, preserveValueOnSearch, isSearching, value, onChange]);
+  }, [isOpen, filteredOptions, highlightedIndex, openDropdown, closeDropdown, selectOption, allowCustom, searchQuery, handleCustomCreate, preserveValueOnSearch, isSearching, value, onChange, freeText, onSubmit]);
 
   const handleInputChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
-    if (preserveValueOnSearch) {
+    if (freeText) {
+      onChange(val);
+      setHighlightedIndex(-1);
+    } else if (preserveValueOnSearch) {
       setIsSearching(true);
     } else if (value) {
       onChange('');
@@ -310,7 +334,7 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
     debounceRef.current = setTimeout(() => {
       // debounced search if needed
     }, debounceMs);
-  }, [isOpen, openDropdown, debounceMs, value, onChange, preserveValueOnSearch]);
+  }, [isOpen, openDropdown, debounceMs, value, onChange, preserveValueOnSearch, freeText]);
 
   const handleInputBlur = useCallback((e: FocusEvent<HTMLInputElement>) => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -388,7 +412,7 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
       }
       return (
         <li className="px-3 py-3 text-center text-gray-500">
-          No matching options
+          {emptyMessage || 'No matching options'}
         </li>
       );
     }
@@ -450,6 +474,7 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
             autoCapitalize="off"
             spellCheck={false}
             role="combobox"
+            aria-label={ariaLabel}
             aria-autocomplete="list"
             aria-haspopup="listbox"
             aria-expanded={isOpen && showDropdown}
@@ -489,7 +514,7 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
             }}
             disabled={disabled}
             required={required}
-            className="flex-1 w-full px-4 py-3 pr-10 bg-transparent border-none outline-none text-gray-900 placeholder:text-gray-400 disabled:cursor-not-allowed"
+            className={`flex-1 min-w-0 w-full px-4 py-3 bg-transparent border-none outline-none text-gray-900 placeholder:text-gray-400 disabled:cursor-not-allowed ${showDropdownToggle || isLoading ? 'pr-10' : ''}`}
             autoFocus={autoFocus}
           />
           {showDropdownToggle && (

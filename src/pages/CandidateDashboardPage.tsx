@@ -1,3 +1,4 @@
+import { mapParsedSections } from '../utils/parsedProfileSections';
 import React, { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -17,6 +18,7 @@ import { apiFetch } from "../api/apiFetch";
 import Notification from "../components/Notification";
 import BackButton from "../components/BackButton";
 import ProfilePhotoEditor from "../components/ProfilePhotoEditor";
+import ImageWithFallback from "../components/ImageWithFallback";
 import { tokenStorage } from "../utils/tokenStorage";
 import { S3Service } from "../services/s3Service";
 import { validatePdfFile, PDF_ACCEPT_ATTRIBUTE } from "../utils/pdfFileValidation";
@@ -100,60 +102,6 @@ const competitiveExamYearError = (year: string | number | undefined): string => 
   return "";
 };
 
-// Preserve complete structured resume sections and merge partial parses with existing profile details.
-const mapParsedSections = (p: any, old: any) => {
-  const text = (value: any) => typeof value === 'string' ? value.trim() : '';
-  const description = (entry: any) => {
-    const values = [Array.isArray(entry.descriptions) && entry.descriptions.length ? entry.descriptions : entry.description, entry.details, entry.responsibilities];
-    return [...new Set(values.flatMap(value => Array.isArray(value) ? value.map(text) : [text(value)]).filter(Boolean))].join("\n");
-  };
-  const year = (value: any) => text(value).match(/\d{4}/)?.[0] || '';
-  const month = (value: any) => {
-    const valueText = text(value);
-    const named = valueText.match(/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i)?.[0];
-    const number = valueText.match(/^\d{4}[-/](\d{2})/)?.[1];
-    return named || (number ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(number) - 1] || '' : '');
-  };
-  const merge = (incoming: any[], previous: any, identity: (item: any) => string) => {
-    const saved = Array.isArray(previous) ? previous : [];
-    const result = saved.map(item => ({ ...item }));
-    for (const item of incoming) {
-      const key = identity(item).trim().toLowerCase();
-      if (!key) continue;
-      const index = result.findIndex(existing => identity(existing).trim().toLowerCase() === key);
-      const useful = Object.fromEntries(Object.entries(item).filter(([, value]) => value !== '' && value !== undefined && value !== null && (!Array.isArray(value) || value.length)));
-      if (index >= 0) {
-        if (p?.parserWarnings?.length && typeof result[index].description === 'string' && typeof useful.description === 'string' && result[index].description.length > useful.description.length) delete useful.description;
-        result[index] = { ...result[index], ...useful };
-      } else result.push(useful);
-    }
-    return result;
-  };
-  const projects = (Array.isArray(p?.projects) ? p.projects : []).map((value: any) => {
-    const entry = typeof value === 'string' ? { name: value } : value || {};
-    return { projectName: text(entry.name || entry.projectName || entry.title), description: description(entry), projectUrl: text(entry.projectUrl || entry.url || entry.link), technologies: Array.isArray(entry.technologies) ? entry.technologies : [], startYear: year(entry.startDate), endYear: year(entry.endDate) };
-  });
-  const certifications = (Array.isArray(p?.certifications) ? p.certifications : []).map((value: any) => {
-    const entry = typeof value === 'string' ? { name: value } : value || {};
-    const issued = entry.issuedDate || entry.issueDate || entry.date || entry.year || entry.startDate || '';
-    const expiry = entry.expiryDate || entry.expirationDate || entry.endDate || '';
-    return { certificationName: text(entry.name || entry.certificationName || entry.title), provider: text(entry.provider || entry.issuer || entry.organization), description: description(entry), startMonth: month(issued), startYear: year(issued), endMonth: month(expiry), endYear: year(expiry), completionId: text(entry.credentialId || entry.completionId || entry.certificateId), certificationUrl: text(entry.certificationUrl || entry.credentialUrl || entry.url), ...(typeof entry.noExpiry === 'boolean' ? { noExpiry: entry.noExpiry } : {}) };
-  });
-  const internships = (Array.isArray(p?.internships) ? p.internships : []).map((entry: any) => {
-    const range = text(entry.date).match(/^(.*?\d{4})\s*[-\u2013]\s*(.+)$/);
-    const start = entry.startDate || entry.start_date || range?.[1] || entry.date || '';
-    const end = entry.endDate || entry.end_date || range?.[2] || '';
-    return { companyName: text(entry.company || entry.companyName || entry.organization), designation: text(entry.jobTitle || entry.title || entry.designation || entry.role), description: description(entry), startMonth: month(start), startYear: year(start), endMonth: month(end), endYear: year(end), currentlyWorking: /present|current/i.test(text(end)) || entry.current === true };
-  }).filter((entry: any) => entry.companyName || entry.designation);
-  return {
-    projects: merge(projects, old?.projects, item => item.projectName || ''),
-    certifications: merge(certifications, old?.certifications, item => item.certificationName || ''),
-    internships: merge(internships, old?.internships, item => `${item.companyName || ''}|${item.designation || ''}`),
-    languages: Array.isArray(p?.languages) && p.languages.length ? p.languages : old?.languages || [],
-    awards: Array.isArray(p?.awards) && p.awards.length ? p.awards.map((value: any) => typeof value === 'string' ? value : value.name || value.description || '').filter(Boolean).join("\n") : old?.awards || '',
-  };
-};
-
 const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
   user: userProp,
   onNavigate,
@@ -161,6 +109,8 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
   viewEmail,
 }) => {
   const [user, setUser] = useState<any>(null);
+  const certificationEntries = (Array.isArray(user?.certifications) ? user.certifications : [user?.certifications])
+    .filter((entry: any) => entry?.certificationName) as any[];
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(
     () => searchParams.get("tab") || "Profile",
@@ -2059,20 +2009,18 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                 {/* Profile Header Card — LinkedIn style with cover */}
                 <div className="bg-white rounded-lg shadow-sm border border-[#e2e8f0] mb-4 sm:mb-6 overflow-hidden relative">
                   {/* Cover Photo */}
-                  <div className="relative h-32 sm:h-40 lg:h-52 bg-[#f8fafc] border-b border-[#e2e8f0] group">
-                    {user?.coverPhoto ? (
-                      <img
-                        src={user.coverPhoto}
-                        alt="Cover"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : null}
+                  <div className="relative h-28 sm:h-40 lg:h-52 bg-gradient-to-r from-slate-100 to-blue-50 border-b border-[#e2e8f0] group">
+                    <ImageWithFallback
+                      src={user?.coverPhoto}
+                      alt="Cover"
+                      className="w-full h-full object-cover"
+                    />
                     {/* Cover upload + remove buttons */}
                     {!readOnly && (
                       <React.Fragment><div className="absolute top-3 right-3 flex gap-2 z-10">
                         <label
                           className="bg-white/95 hover:bg-white p-2 rounded-full cursor-pointer shadow-sm border border-slate-200 hover:border-slate-300 text-slate-600 hover:text-[#2563eb] transition-all"
-                          title="Change cover photo"
+                          title="Change cover photo (JPG, JPEG, PNG, or WEBP, up to 5 MB)"
                         >
                           <svg
                             className="w-4 h-4"
@@ -2095,6 +2043,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                           </svg>
                           <input
                             type="file"
+                            aria-label="Upload cover photo, JPG, JPEG, PNG, or WEBP, up to 5 MB"
                             accept=".jpg,.jpeg,.png,.webp"
                             className="hidden"
                             onChange={(e) => {
@@ -2141,13 +2090,13 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                           </button>
                         )}
                       </div>
-                      <p className="text-xs text-slate-400 mt-1 text-right">Supported formats: JPG, JPEG, PNG, WEBP &mdash; Max 5 MB</p>
+                      <p className="hidden sm:block text-xs text-slate-400 mt-1 text-right">Supported formats: JPG, JPEG, PNG, WEBP &mdash; Max 5 MB</p>
                       </React.Fragment>
                     )}
                   </div>
 
                   {/* Profile photo overlapping cover */}
-                  <div className="px-6 pb-6">
+                  <div className="px-4 pb-5 sm:px-6 sm:pb-6">
                     <div className="flex items-end justify-between -mt-14 mb-4">
                       {/* Profile photo */}
                       <div className="relative flex-shrink-0">
@@ -2165,7 +2114,10 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                                       ? "#22c55e"
                                       : null;
                           return (
-                            <div
+                            <button
+                              type="button"
+                              aria-label="Edit profile photo"
+                              disabled={readOnly}
                               className="w-20 h-20 sm:w-28 sm:h-28 rounded-full overflow-hidden cursor-pointer bg-white"
                               style={{
                                 border: frameColor
@@ -2177,20 +2129,15 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                                 !readOnly && setShowPhotoEditor(true)
                               }
                             >
-                              {user?.profilePhoto ? (
-                                <img
-                                  src={user.profilePhoto}
-                                  alt="Profile"
-                                  className="w-full h-full rounded-full object-cover"
-                                />
-                              ) : (
-                                <div className="w-full h-full bg-slate-200 rounded-full flex items-center justify-center text-slate-600 font-semibold text-sm hover:bg-slate-300 transition-colors">
-                                  {!readOnly
-                                    ? "Add photo"
-                                    : user?.name?.charAt(0) || "?"}
-                                </div>
-                              )}
-                            </div>
+                              <ImageWithFallback
+                                src={user?.profilePhoto}
+                                alt="Profile"
+                                className="w-full h-full rounded-full object-cover"
+                                fallback={<span className="w-full h-full bg-slate-200 rounded-full flex items-center justify-center text-slate-600 font-semibold text-sm hover:bg-slate-300 transition-colors">
+                                  {(user?.name || user?.fullName || '?').charAt(0).toUpperCase()}
+                                </span>}
+                              />
+                            </button>
                           );
                         })()}
                         {user?.openToWork && (
@@ -2203,7 +2150,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
                     {/* Profile Info */}
                     <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div className="flex-1">
+                      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                         <div className="flex items-center space-x-2 mb-1">
                           <h1 className="text-2xl sm:text-3xl font-bold text-[#1e3a8a] tracking-tight">
                             {user?.name || user?.fullName || "Add your name"}
@@ -2416,7 +2363,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                         </div>
                       </div>
                       {!readOnly && (
-                        <div className="mt-2 flex max-w-full flex-wrap items-start gap-2 sm:mt-0">
+                        <div className="candidate-profile-imports mt-2 flex max-w-full flex-wrap items-start gap-2 sm:mt-0">
                           <button
                             onClick={() => {
                               setResumePopupFile(null);
@@ -2432,7 +2379,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                           <div className="max-w-full">
                             <LinkedInConnect
                               mode="modal"
-                              className="min-h-10 px-4 py-2 rounded-lg border border-[#bfdbfe] text-[#1e3a8a] bg-white hover:bg-[#eff6ff]"
+                              className="candidate-profile-linkedin min-h-10 px-4 py-2 rounded-lg border border-[#bfdbfe] text-[#1e3a8a] bg-white hover:bg-[#eff6ff]"
                               onImport={async (profile: LinkedInProfile) => {
                                 // Resolve email — user may be null if page just loaded after OAuth redirect
                                 const resolvedEmail =
@@ -3055,22 +3002,22 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                         <button
                           onClick={() => {
                             setActiveModal("certifications");
-                            setModalData(user?.certifications || {});
+                            setModalData({});
                           }}
-                          className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#2563eb] hover:text-[#1d4ed8] px-2.5 py-1 rounded-md hover:bg-[#eff6ff] transition-all"
+                          className="text-xs font-semibold text-blue-600"
                         >
-                          {user?.certifications &&
-                          typeof user.certifications === "object" &&
-                          user.certifications.certificationName
-                            ? "Edit"
-                            : "+ Add"}
+                          + Add
                         </button>
                       </div>
-                      {user?.certifications &&
-                      typeof user.certifications === "object" &&
-                      user.certifications.certificationName ? (
-                        <CertificationDisplay cert={user.certifications} />
-                      ) : (
+                      {certificationEntries.length ? certificationEntries.map((cert, index) => (
+                        <div key={index} className="border-b border-slate-100 py-2 last:border-0">
+                          <CertificationDisplay cert={cert} />
+                          <button type="button" className="mt-1 text-xs font-semibold text-blue-600" onClick={() => {
+                            setActiveModal("certifications");
+                            setModalData({ ...cert, _index: index });
+                          }}>Edit</button>
+                        </div>
+                      )) : (
                         <p className="text-[#64748b] text-sm">
                           Talk about any certified courses that you completed
                         </p>
@@ -4268,7 +4215,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                     setShowResumePopup(false);
                     setNotification({
                       type: p.parserWarnings?.length ? "info" : "success",
-                      message: p.parserWarnings?.length ? 'Profile saved. Please review the imported résumé details.' : 'Resume parsed and profile updated successfully!',
+                      message: p.parserWarnings?.length ? 'Profile saved. Please review the imported resume details.' : 'Resume parsed and profile updated successfully!',
                       isVisible: true,
                     });
                   } catch (err: any) {
@@ -4461,7 +4408,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Personal Details Modal */}
       {activeModal === "personalDetails" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
           <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -4774,7 +4721,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Career Preferences Modal */}
       {activeModal === "careerPreferences" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
           <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -5009,7 +4956,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Key Skills Modal */}
       {activeModal === "skills" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
           <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -5140,7 +5087,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Languages Modal */}
       {activeModal === "languages" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
           <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -5285,7 +5232,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Education Modal */}
       {activeModal === "education" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -5352,7 +5299,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Profile Summary Modal */}
       {activeModal === "profileSummary" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
           <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -5435,7 +5382,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Employment Modal */}
       {activeModal === "employment" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
           <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -5709,7 +5656,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Projects Modal */}
       {activeModal === "projects" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
           <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -5868,7 +5815,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Internships Modal */}
       {activeModal === "internships" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
           <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -6085,7 +6032,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Certifications Modal */}
       {activeModal === "certifications" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -6265,7 +6212,10 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
                       setModalData((prev: any) => ({ ...prev, _validityError: validityError }));
                       return;
                     }
-                    const { _validityError, ...certificationData } = modalData;
+                    const { _validityError, _index, ...certificate } = modalData;
+                    const certificationData = [...certificationEntries];
+                    if (typeof _index === "number") certificationData[_index] = certificate;
+                    else certificationData.push(certificate);
                     const updatedUser = { ...user, certifications: certificationData };
                     setUser(updatedUser);
                     localStorage.setItem("user", JSON.stringify(updatedUser));
@@ -6318,7 +6268,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Awards Modal */}
       {activeModal === "awards" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -6381,7 +6331,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Club & Committees Modal */}
       {activeModal === "clubsCommittees" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -6669,7 +6619,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Competitive Exams Modal */}
       {activeModal === "competitiveExams" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -6925,7 +6875,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Academic Achievements Modal */}
       {activeModal === "academicAchievements" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -6994,7 +6944,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Education College Modal */}
       {activeModal === "educationCollege" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -7185,7 +7135,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Education Class 12 Modal */}
       {activeModal === "educationClass12" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -7324,7 +7274,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Education Class 10 Modal */}
       {activeModal === "educationClass10" && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full">
             <div className="p-8">
               <div className="flex justify-between items-start mb-6">
@@ -7463,7 +7413,7 @@ const CandidateDashboardPage: React.FC<CandidateDashboardPageProps> = ({
 
       {/* Chat Modal */}
       {selectedConversation && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-lg w-full max-w-md h-96 flex flex-col overflow-hidden">
             {/* Header */}
             <div className="border-b border-gray-200 p-4 flex items-center justify-between bg-gray-50">

@@ -82,7 +82,7 @@ const CandidateNotificationBell: React.FC<CandidateNotificationBellProps> = ({
       {open && createPortal(
         <>
           {/* Backdrop */}
-          <div className="fixed inset-0 bg-black bg-opacity-50 z-[100]" onClick={() => setOpen(false)} />
+          <div className="fixed inset-0 bg-black/50 z-[100]" onClick={() => setOpen(false)} />
 
           {/* Slide-in Panel */}
           <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Notifications" className="portal-notification-panel fixed top-0 right-0 h-full w-full sm:w-96 bg-white shadow-xl z-[101] transform transition-transform duration-300 ease-in-out">

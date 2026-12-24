@@ -320,7 +320,7 @@ export const JobRecommendationsPage: React.FC<Props> = ({ onNavigate, user, onLo
               <div className="absolute inset-0 rounded-full border-4 border-blue-600 border-t-transparent animate-spin"></div>
             </div>
             <p className="text-gray-700 font-medium text-lg">Finding your perfect matches...</p>
-            <p className="text-gray-400 text-sm mt-1">Analyzing your profile against thousands of jobs</p>
+            <p className="text-gray-400 text-sm mt-1">Comparing your profile with available jobs</p>
           </div>
         )}
 

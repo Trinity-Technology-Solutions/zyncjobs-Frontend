@@ -1,10 +1,50 @@
+import { API_BASE_URL } from '../config/env';
+
 export const generateSocialShareUrl = (job: any): string => {
   const origin = window.location.origin;
-  if (job.slug) return `${origin}/jobs/${job.slug}`;
-  const id = job.positionId || job.id || job._id || new URLSearchParams(window.location.search).get('id') || '';
-  if (id) return `${origin}/jobs/${id}`;
+  if (job.slug) return `${origin}/jobs/${encodeURIComponent(job.slug)}`;
+  const id = job.id || job._id || job.positionId || new URLSearchParams(window.location.search).get('id') || '';
+  if (id) return `${origin}/job-detail?${new URLSearchParams({ id: String(id) })}`;
   // fallback to current page URL
   return window.location.href;
+};
+
+const generatePreviewUrl = (job: any): string => {
+  const id = String(job.id || job._id || '');
+  if (/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id) && /^https?:\/\//i.test(API_BASE_URL)) {
+    const url = new URL(`${API_BASE_URL.replace(/\/$/, '')}/job-share`);
+    url.searchParams.set('id', id);
+    return url.href;
+  }
+  return generateSocialShareUrl(job);
+};
+
+const salaryPeriods: Record<string, string> = {
+  hourly: 'per hour', hour: 'per hour', 'per hour': 'per hour',
+  daily: 'per day', day: 'per day', 'per day': 'per day',
+  weekly: 'per week', week: 'per week', 'per week': 'per week',
+  monthly: 'per month', month: 'per month', 'per month': 'per month',
+  yearly: 'per year', annually: 'per year', annual: 'per year',
+  year: 'per year', 'per year': 'per year', 'per annum': 'per year',
+};
+
+const formatShareSalary = (job: any): string => {
+  const min = Number(job.salary?.min ?? job.salaryMin);
+  const max = Number(job.salary?.max ?? job.salaryMax);
+  const hasMin = Number.isFinite(min) && min > 0;
+  const hasMax = Number.isFinite(max) && max > 0;
+  if (!hasMin && !hasMax) return '';
+
+  const currency = String(job.salary?.currency || job.currency || 'INR').trim().toUpperCase();
+  const formatAmount = new Intl.NumberFormat('en-IN', /^[A-Z]{3}$/.test(currency)
+    ? { style: 'currency', currency, maximumFractionDigits: 2, minimumFractionDigits: 0 }
+    : { maximumFractionDigits: 2 });
+  const amount = hasMin && hasMax
+    ? (min === max ? formatAmount.format(min) : `${formatAmount.format(min)} – ${formatAmount.format(max)}`)
+    : hasMin ? `From ${formatAmount.format(min)}` : `Up to ${formatAmount.format(max)}`;
+  const period = salaryPeriods[String(job.salary?.period || '').trim().toLowerCase()]
+    || salaryPeriods[String(job.payRate || '').trim().toLowerCase()];
+  return period ? `${amount} ${period}` : amount;
 };
 
 export const generateJobShareContent = (job: any) => {
@@ -15,17 +55,9 @@ export const generateJobShareContent = (job: any) => {
   const experience = job.experienceRange || job.experienceLevel || '';
   const skills = Array.isArray(job.skills) && job.skills.length ? job.skills.slice(0, 5).join(', ') : '';
 
-  let salary: string | null = null;
-  if (job.salaryMin && job.salaryMax) {
-    salary = 'Rs.' + Number(job.salaryMin).toLocaleString('en-IN') + ' - Rs.' + Number(job.salaryMax).toLocaleString('en-IN') + ' per annum';
-  } else if (job.salary && typeof job.salary === 'object' && (job.salary.min || job.salary.max)) {
-    const sym = job.salary.currency === 'USD' ? '$' : 'Rs.';
-    if (job.salary.min && job.salary.max) {
-      salary = sym + Number(job.salary.min).toLocaleString('en-IN') + ' - ' + sym + Number(job.salary.max).toLocaleString('en-IN') + ' per annum';
-    }
-  }
+  const salary = formatShareSalary(job);
 
-  const shareUrl = generateSocialShareUrl(job);
+  const shareUrl = generatePreviewUrl(job);
   const companyTag = company.replace(/[^a-zA-Z0-9]/g, '');
 
   const lines = [
@@ -47,14 +79,16 @@ export const generateJobShareContent = (job: any) => {
     description: `${location} | ${jobType}${experience ? ` | ${experience}` : ''}${salary ? ` | ${salary}` : ''}`,
     text: lines.join('\n'),
     url: shareUrl,
+    jobUrl: generateSocialShareUrl(job),
     hashtags: ['Hiring', companyTag, 'Jobs', 'ZyncJobs'],
   };
 };
 
-export const shareToLinkedIn = (content: ReturnType<typeof generateJobShareContent> | string) => {
-  const text = typeof content === 'object' ? content.text : content;
-  const linkedInUrl = `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(text)}`;
-  window.open(linkedInUrl, '_blank', 'width=600,height=600,noopener,noreferrer');
+export const shareToLinkedIn = (content: ReturnType<typeof generateJobShareContent>) => {
+  const caption = `${content.title}\n\n${content.description}\n\nApply here: ${content.jobUrl}\n\n#JobAlert #Hiring #${content.hashtags[1]} #Opportunity`;
+  const composer = new URL('https://www.linkedin.com/feed/');
+  composer.search = new URLSearchParams({ shareActive: 'true', text: caption }).toString();
+  window.open(composer.href, '_blank', 'width=600,height=600,noopener,noreferrer');
 };
 
 export const shareToTwitter = (content: ReturnType<typeof generateJobShareContent>) => {
@@ -65,9 +99,11 @@ export const shareToTwitter = (content: ReturnType<typeof generateJobShareConten
 };
 
 export const shareToWhatsApp = (content: ReturnType<typeof generateJobShareContent>) => {
-  const message = content.text || `*${content.title}*\n\n${content.description}\n\nApply: ${content.url}`;
+  const jobUrl = new URL(content.jobUrl);
+  if (jobUrl.pathname.startsWith('/jobs/')) jobUrl.searchParams.set('preview', 'whatsapp');
+  const message = content.text.replace(`Apply here: ${content.url}`, `Apply here: ${jobUrl.href}`);
   const encodedMessage = encodeURIComponent(message);
-  window.open(`https://wa.me/?text=${encodedMessage}`, '_blank');
+  window.open(`https://wa.me/?text=${encodedMessage}`, '_blank', 'noopener,noreferrer');
 };
 
 export const shareToFacebook = (content: ReturnType<typeof generateJobShareContent>) => {

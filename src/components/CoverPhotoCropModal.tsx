@@ -111,6 +111,18 @@ const CoverPhotoCropModal: React.FC<Props> = ({ src, onClose, onApply }) => {
     setOffset(prev => clampOffset(prev.x, prev.y, newZoom));
   };
 
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const handleWheel = (event: WheelEvent) => {
+      if (event.cancelable) event.preventDefault();
+      if (event.deltaY !== 0) changeZoom(event.deltaY < 0 ? 0.05 : -0.05);
+    };
+    canvas.addEventListener('wheel', handleWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', handleWheel);
+  });
+
+
   const handleApply = async () => {
     const img = imgRef.current;
     if (!img) return;
@@ -172,7 +184,6 @@ const CoverPhotoCropModal: React.FC<Props> = ({ src, onClose, onApply }) => {
               onTouchStart={handleTouchStart}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleMouseUp}
-              onWheel={e => { e.preventDefault(); changeZoom(e.deltaY < 0 ? 0.05 : -0.05); }}
             />
             {!imgLoaded && (
               <div className="absolute inset-0 flex items-center justify-center bg-gray-100">

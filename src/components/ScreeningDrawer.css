@@ -1,0 +1,23 @@
+﻿.screening-apply-drawer::backdrop {
+  background-color: rgb(15 23 42 / 42%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .screening-apply-drawer[open] {
+    animation: screening-apply-slide-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .screening-apply-drawer[open]::backdrop {
+    animation: screening-apply-dim-in 240ms ease-out both;
+  }
+
+  @keyframes screening-apply-slide-in {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+
+  @keyframes screening-apply-dim-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}

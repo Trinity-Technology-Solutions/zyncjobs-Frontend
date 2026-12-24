@@ -6,10 +6,11 @@ import {
   Sparkles, Target, CheckCircle, Bot,
 } from 'lucide-react';
 
-import { API_ENDPOINTS } from '../config/env';
+import { API_ENDPOINTS, GOOGLE_AUTH_BASE } from '../config/env';
 import { tokenStorage } from '../utils/tokenStorage';
 import { apiFetch } from '../api/apiFetch';
-import { searchAccuracy } from '../utils/searchAccuracy';
+import AutocompleteCombobox from '../components/AutocompleteCombobox';
+import { matchesSearchLocation } from '../utils/searchMatching';
 
 import DirectMessage from '../components/DirectMessage';
 import Header from '../components/Header';
@@ -46,6 +47,7 @@ export interface Candidate {
   workHistory?: { company?: string; employer?: string }[];
   certifications?: unknown;
   resumeUrl?: string;
+  hasResume?: boolean;
 }
 
 interface Filters {
@@ -165,14 +167,8 @@ const CandidateSearchPage: React.FC<CandidateSearchPageProps> = ({ onNavigate, u
 
   const dSearch = useDebounce(filters.search, 300);
 
-  const [skillInput, setSkillInput] = useState('');
-  const [locationInput, setLocationInput] = useState('');
   const [allSkills, setAllSkills] = useState<string[]>([]);
   const [allLocations, setAllLocations] = useState<string[]>([]);
-  const [skillSuggestions, setSkillSuggestions] = useState<string[]>(POPULAR_SKILLS);
-  const [locationSuggestions, setLocationSuggestions] = useState<string[]>(POPULAR_LOCATIONS);
-  const [showSkillSug, setShowSkillSug] = useState(false);
-  const [showLocSug, setShowLocSug] = useState(false);
 
   const fetchCandidates = useCallback(async () => {
     setLoading(true);
@@ -188,7 +184,7 @@ const CandidateSearchPage: React.FC<CandidateSearchPageProps> = ({ onNavigate, u
           const data = await res.json();
           const arr: any[] = Array.isArray(data) ? data : data.candidates || data.profiles || data.users || [];
           if (arr.length > 0) {
-            const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace('/api', '');
+            const BASE = GOOGLE_AUTH_BASE;
             const mapped: Candidate[] = arr
               .filter((c: any) => !['employer', 'admin', 'super_admin'].includes(c.userType || c.type || c.role || ''))
               .map((c: any) => {
@@ -229,7 +225,7 @@ const CandidateSearchPage: React.FC<CandidateSearchPageProps> = ({ onNavigate, u
       try {
         const sr = await apiFetch(`${API_ENDPOINTS.BASE_URL}/autocomplete/skills`);
         if (sr.ok) { const d = await sr.json(); setAllSkills(Array.isArray(d) ? d : d.skills || []); }
-        const lr = await apiFetch(`${API_ENDPOINTS.BASE_URL}/autocomplete/locations`);
+        const lr = await apiFetch(`${API_ENDPOINTS.BASE_URL}/locations`);
         if (lr.ok) { const d = await lr.json(); setAllLocations(Array.isArray(d) ? d : d.locations || []); }
       } catch { }
     };
@@ -251,13 +247,13 @@ const CandidateSearchPage: React.FC<CandidateSearchPageProps> = ({ onNavigate, u
     return candidates.filter(c => {
       if (loggedInEmail && c.email && c.email.toLowerCase() === loggedInEmail) return false;
       const blob = candidateBlob(c);
-      const skills = (c.skills ?? []).map(s => s.toLowerCase());
+      const skills = (c.skills ?? []).map(s => s.trim().toLowerCase());
       if (q && !blob.includes(q)) return false;
       if (filters.skills.length > 0 &&
-        !filters.skills.some(sq => skills.some(s => s.includes(sq.toLowerCase()) || sq.toLowerCase().includes(s))))
+        !filters.skills.some(sq => skills.includes(sq.trim().toLowerCase())))
         return false;
       if (filters.locations.length > 0 &&
-        !filters.locations.some(lq => (c.location ?? '').toLowerCase().includes(lq.toLowerCase())))
+        !filters.locations.some(lq => matchesSearchLocation(c.location, lq)))
         return false;
       const exp = toExpYears(c.experience ?? c.experienceYears);
       if (exp > 0 && (exp < filters.expMin || exp > filters.expMax)) return false;
@@ -304,20 +300,17 @@ const CandidateSearchPage: React.FC<CandidateSearchPageProps> = ({ onNavigate, u
   const addSkill = (s: string) => {
     if (!s || filters.skills.includes(s)) return;
     setFilters(p => ({ ...p, skills: [...p.skills, s] }));
-    setSkillInput(''); setShowSkillSug(false);
   };
   const removeSkill = (i: number) => setFilters(p => ({ ...p, skills: p.skills.filter((_, idx) => idx !== i) }));
 
   const addLocation = (l: string) => {
     if (!l || filters.locations.includes(l)) return;
     setFilters(p => ({ ...p, locations: [...p.locations, l] }));
-    setLocationInput(''); setShowLocSug(false);
   };
   const removeLocation = (i: number) => setFilters(p => ({ ...p, locations: p.locations.filter((_, idx) => idx !== i) }));
 
   const clearAll = () => {
     setFilters({ search: '', skills: [], locations: [], expMin: 0, expMax: 30, ctcMin: 0, ctcMax: 100, noticePeriods: [] });
-    setSkillInput(''); setLocationInput('');
   };
 
   const isFiltered = filters.search.trim() || filters.skills.length > 0 || filters.locations.length > 0;
@@ -382,36 +375,19 @@ const CandidateSearchPage: React.FC<CandidateSearchPageProps> = ({ onNavigate, u
                     {s}<button type="button" onClick={() => removeSkill(i)}><X className="w-3 h-3" /></button>
                   </span>
                 ))}
-                <input
-                  type="text"
-                  placeholder={filters.skills.length === 0 ? 'Skills (e.g. React)' : '+ add'}
-                  value={skillInput}
-                  onChange={e => {
-                    setSkillInput(e.target.value);
-                    setSkillSuggestions(e.target.value.length >= 1
-                      ? searchAccuracy.getAccurateMatches(e.target.value, allSkills.filter(s => !filters.skills.includes(s)), 'skill').slice(0, 10).map((m: any) => m.item)
-                      : POPULAR_SKILLS.filter(s => !filters.skills.includes(s)));
-                    setShowSkillSug(true);
-                  }}
-                  onKeyDown={e => {
-                    if ((e.key === 'Enter' || e.key === ',') && skillInput.trim()) { e.preventDefault(); addSkill(skillInput.trim()); }
-                    if (e.key === 'Backspace' && skillInput === '' && filters.skills.length > 0) removeSkill(filters.skills.length - 1);
-                  }}
-                  onFocus={() => { setSkillSuggestions(skillInput ? searchAccuracy.getAccurateMatches(skillInput, allSkills.filter(s => !filters.skills.includes(s)), 'skill').slice(0, 10).map((m: any) => m.item) : POPULAR_SKILLS.filter(s => !filters.skills.includes(s))); setShowSkillSug(true); }}
-                  onBlur={() => setTimeout(() => setShowSkillSug(false), 150)}
-                  className="flex-1 min-w-[80px] outline-none text-sm bg-transparent placeholder:text-gray-400"
+                <AutocompleteCombobox
+                  ariaLabel="Add a skill"
+                  placeholder="Add a skill"
+                  value=""
+                  onChange={addSkill}
+                  options={[...new Set([...POPULAR_SKILLS, ...allSkills])]
+                    .filter(value => !filters.skills.some(selected => selected.toLowerCase() === value.toLowerCase()))
+                    .map(value => ({ value, label: value }))}
+                  allowCustom
+                  openOnFocus
+                  showDropdownToggle={false}
                 />
               </div>
-              {showSkillSug && skillSuggestions.length > 0 && (
-                <div className="absolute z-[9999] left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-40 overflow-y-auto">
-                  {skillSuggestions.map((s, i) => (
-                    <button key={i} type="button" onMouseDown={() => addSkill(s)}
-                      className="w-full text-left px-3 py-2 text-sm hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2 border-b border-gray-100 last:border-0">
-                      <Code className="w-3 h-3 text-gray-400" />{s}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
 
             {/* Location */}
@@ -423,36 +399,19 @@ const CandidateSearchPage: React.FC<CandidateSearchPageProps> = ({ onNavigate, u
                     {l}<button type="button" onClick={() => removeLocation(i)}><X className="w-3 h-3" /></button>
                   </span>
                 ))}
-                <input
-                  type="text"
-                  placeholder={filters.locations.length === 0 ? 'Location' : '+ add'}
-                  value={locationInput}
-                  onChange={e => {
-                    setLocationInput(e.target.value);
-                    setLocationSuggestions(e.target.value.length >= 1
-                      ? searchAccuracy.getLocationMatches(e.target.value, allLocations.filter(l => !filters.locations.includes(l))).slice(0, 10)
-                      : POPULAR_LOCATIONS.filter(l => !filters.locations.includes(l)));
-                    setShowLocSug(true);
-                  }}
-                  onKeyDown={e => {
-                    if ((e.key === 'Enter' || e.key === ',') && locationInput.trim()) { e.preventDefault(); addLocation(locationInput.trim()); }
-                    if (e.key === 'Backspace' && locationInput === '' && filters.locations.length > 0) removeLocation(filters.locations.length - 1);
-                  }}
-                  onFocus={() => { setLocationSuggestions(locationInput ? searchAccuracy.getLocationMatches(locationInput, allLocations.filter(l => !filters.locations.includes(l))).slice(0, 10) : POPULAR_LOCATIONS.filter(l => !filters.locations.includes(l))); setShowLocSug(true); }}
-                  onBlur={() => setTimeout(() => setShowLocSug(false), 150)}
-                  className="flex-1 min-w-[80px] outline-none text-sm bg-transparent placeholder:text-gray-400"
+                <AutocompleteCombobox
+                  ariaLabel="Add a location"
+                  placeholder="Add a location"
+                  value=""
+                  onChange={addLocation}
+                  options={[...new Set([...POPULAR_LOCATIONS, ...allLocations])]
+                    .filter(value => !filters.locations.some(selected => selected.toLowerCase() === value.toLowerCase()))
+                    .map(value => ({ value, label: value }))}
+                  allowCustom
+                  openOnFocus
+                  showDropdownToggle={false}
                 />
               </div>
-              {showLocSug && locationSuggestions.length > 0 && (
-                <div className="absolute z-[9999] left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-40 overflow-y-auto">
-                  {locationSuggestions.map((l, i) => (
-                    <button key={i} type="button" onMouseDown={() => addLocation(l)}
-                      className="w-full text-left px-3 py-2 text-sm hover:bg-emerald-50 hover:text-emerald-700 flex items-center gap-2 border-b border-gray-100 last:border-0">
-                      <MapPin className="w-3 h-3 text-gray-400" />{l}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
         </div>
@@ -524,7 +483,7 @@ const CandidateSearchPage: React.FC<CandidateSearchPageProps> = ({ onNavigate, u
               const noticeP = candidate.noticePeriod ?? candidate.availability ?? '';
               const isOpenToWork = firstBool(candidate.openToWork);
               const candidateSkills = candidate.skills ?? [];
-              const filterSkillsLower = filters.skills.map(s => s.toLowerCase());
+              const filterSkillsLower = filters.skills.map(s => s.trim().toLowerCase());
               return (
                 <div
                   key={candidate._id}
@@ -588,7 +547,7 @@ const CandidateSearchPage: React.FC<CandidateSearchPageProps> = ({ onNavigate, u
                     {candidateSkills.length > 0 ? (
                       <div className="flex flex-wrap gap-1.5">
                         {candidateSkills.slice(0, 6).map((skill, idx) => {
-                          const matched = filterSkillsLower.length > 0 && filterSkillsLower.some(fs => skill.toLowerCase().includes(fs) || fs.includes(skill.toLowerCase()));
+                          const matched = filterSkillsLower.length > 0 && filterSkillsLower.includes(skill.trim().toLowerCase());
                           return (
                             <span key={idx} className={`text-[11px] px-2.5 py-1 rounded-full font-medium border ${matched ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-gray-50 border-gray-200 text-gray-600'}`}>
                               {matched && <span className="mr-0.5">✓</span>}{skill}
@@ -606,6 +565,9 @@ const CandidateSearchPage: React.FC<CandidateSearchPageProps> = ({ onNavigate, u
                     )}
                   </div>
 
+                  {candidate.hasResume && (
+                    <p className="px-5 pb-3 text-xs font-medium text-slate-600">Resume available</p>
+                  )}
                   {/* Actions */}
                   <div className="px-5 pb-5 mt-auto flex gap-2 border-t border-gray-100 pt-4">
                     <button

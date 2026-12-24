@@ -53,86 +53,6 @@
     }
     </script>
 
-    <!-- Schema.org: LocalBusiness -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "LocalBusiness",
-      "@id": "https://www.zyncjobs.com/#localbusiness",
-      "name": "ZyncJobs",
-      "url": "https://www.zyncjobs.com/",
-      "image": "https://www.zyncjobs.com/images/zyncjobs-logo.png",
-      "logo": "https://www.zyncjobs.com/images/zyncjobs-logo.png",
-      "telephone": "+91-9791273026",
-      "email": "support@zyncjobs.com",
-      "priceRange": "Contact for services",
-      "address": {
-        "@type": "PostalAddress",
-        "streetAddress": "2, Avvaiyar Street, Ekkatuthangal",
-        "addressLocality": "Chennai",
-        "addressRegion": "Tamil Nadu",
-        "postalCode": "600032",
-        "addressCountry": "IN"
-      },
-      "contactPoint": [
-        {
-          "@type": "ContactPoint",
-          "contactType": "Customer Support",
-          "telephone": "+91-9791273026",
-          "email": "support@zyncjobs.com",
-          "areaServed": "India",
-          "availableLanguage": ["English", "Tamil"]
-        }
-      ]
-    }
-    </script>
-
-    <!-- Schema.org: EmploymentAgency -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "EmploymentAgency",
-      "@id": "https://www.zyncjobs.com/#employmentagency",
-      "name": "ZyncJobs",
-      "alternateName": "Zync Jobs",
-      "url": "https://www.zyncjobs.com/",
-      "logo": "https://www.zyncjobs.com/images/zyncjobs-logo.png",
-      "image": "https://www.zyncjobs.com/images/zyncjobs-logo.png",
-      "telephone": "+91-9791273026",
-      "email": ["support@zyncjobs.com", "careers@zyncjobs.com"],
-      "address": {
-        "@type": "PostalAddress",
-        "streetAddress": "2, Avvaiyar Street, Ekkatuthangal",
-        "addressLocality": "Chennai",
-        "addressRegion": "Tamil Nadu",
-        "postalCode": "600032",
-        "addressCountry": "IN"
-      },
-      "contactPoint": [
-        {
-          "@type": "ContactPoint",
-          "contactType": "Customer Support",
-          "telephone": "+91-9791273026",
-          "email": "support@zyncjobs.com",
-          "areaServed": "IN",
-          "availableLanguage": ["English", "Tamil"]
-        },
-        {
-          "@type": "ContactPoint",
-          "contactType": "Careers",
-          "telephone": "+91-9791273026",
-          "email": "careers@zyncjobs.com",
-          "areaServed": "IN",
-          "availableLanguage": ["English", "Tamil"]
-        }
-      ],
-      "areaServed": {
-        "@type": "Country",
-        "name": "India"
-      }
-    }
-    </script>
-
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-0NM343KT24"></script>
     <script>
@@ -173,8 +93,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://www.googletagmanager.com">
-    <link rel="dns-prefetch" href="https://unpkg.com">
-    <link rel="dns-prefetch" href="https://cdn.tailwindcss.com">
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" onload="this.rel='stylesheet'">
     <style>
       #root { background: #f9fafb; min-height: 100vh; }
@@ -210,22 +128,21 @@
         to { transform: translateX(163%); }
       }
     </style>
-    <!-- Tailwind CDN for development - will be replaced by Vite plugin in production -->
-    <script async src="https://cdn.tailwindcss.com" onload="if (window.tailwind) window.tailwind.config = { theme: { extend: { fontFamily: { sans: ['IBM Plex Sans', 'sans-serif'] } } } }"></script>
   </head>
   <body style="background-color: #f9fafb;">
     <div id="root">
+      <!-- seo-content-start -->
       <div class="zync-startup" role="status">
         <img class="zync-startup-logo" src="/images/zyncjobs-logo.png" alt="">
         <div class="zync-startup-track" aria-hidden="true"></div>
         <p class="zync-startup-label">Loading ZyncJobs</p>
       </div>
+      <!-- seo-content-end -->
     </div>
     <noscript>
       <style>.zync-startup { display: none; } #root { min-height: 0; }</style>
       <p>Enable JavaScript to open ZyncJobs.</p>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>
-    <script defer src="https://unpkg.com/@lottiefiles/dotlottie-wc@0.9.10/dist/dotlottie-wc.js" type="module"></script>
   </body>
 </html>

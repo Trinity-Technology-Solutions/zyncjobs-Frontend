@@ -206,7 +206,7 @@ function ColumnFilterPopup({ label, allValues, allRecruiterData, selected, onApp
       style={{
         position: "absolute", top: "calc(100% + 2px)", left: 0, zIndex: 9999,
         background: "#fff", border: "1px solid #c7d7f0", borderRadius: 8,
-        boxShadow: "0 8px 24px rgba(30,64,175,0.15)", width: 360,
+        boxShadow: "0 8px 24px rgba(30,64,175,0.15)", width: "min(360px, calc(100vw - 32px))",
       }}
       onClick={e => e.stopPropagation()}
     >
@@ -578,7 +578,7 @@ export default function ATSDashboard({ onNavigate }: ATSDashboardProps) {
       if (!ownerEmail) return;
 
       const API_BASE = (import.meta as any).env?.VITE_API_URL || '/api';
-      const res = await fetch(`${API_BASE}/jobs/employer/email/${encodeURIComponent(ownerEmail)}?includeInactive=true`);
+      const res = await apiFetch(`${API_BASE}/jobs/employer/email/${encodeURIComponent(ownerEmail)}?includeInactive=true`);
       if (!res.ok) return;
 
       const headerApps = res.headers.get('x-total-applications');
@@ -1251,7 +1251,7 @@ export default function ATSDashboard({ onNavigate }: ATSDashboardProps) {
       <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
         {/* Stats Cards */}
         <div style={{ marginBottom: 18 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: 12 }}>
             <StatCard label="Jobs Posted" value={totalJobs} icon={<IconBriefcase color="#0891b2" />} color="#0891b2" sub="Your postings" />
             <StatCard label="Active Jobs" value={apiJobs.filter(j => j.status === "Active").length} icon={<IconUsers color="#7c3aed" />} color="#7c3aed" sub="Currently open" />
             <StatCard label="Applications" value={totalApps.toLocaleString()} icon={<IconInbox color="#6366f1" />} color="#6366f1" sub="Total received" />
@@ -1316,14 +1316,14 @@ export default function ATSDashboard({ onNavigate }: ATSDashboardProps) {
         )}
 
         {/* Toolbar */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", marginBottom: 12, gap: 10 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, flex: "1 1 440px", minWidth: 0 }}>
             {/* Search */}
-            <div style={{ display: "flex", alignItems: "center", border: "1px solid #e2e8f0", borderRadius: 8, background: "#fff", padding: "0 12px", height: 34, minWidth: 240, maxWidth: 300 }}>
+            <div style={{ display: "flex", alignItems: "center", border: "1px solid #e2e8f0", borderRadius: 8, background: "#fff", padding: "0 12px", minHeight: 40, flex: "1 1 240px", minWidth: 0, maxWidth: 300 }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginRight: 8 }}><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
               <input value={jobSearch} onChange={e => { setJobSearch(e.target.value); setJobPage(1); }}
                 placeholder="Job title, recruiter, company..."
-                style={{ border: "none", fontSize: 12, outline: "none", flex: 1, color: "#374151", background: "transparent" }} />
+                style={{ border: "none", fontSize: 12, outline: "none", flex: 1, minWidth: 0, color: "#374151", background: "transparent" }} />
               {jobSearch && (
                 <button onClick={() => { setJobSearch(""); setJobPage(1); }} style={{ border: "none", background: "none", cursor: "pointer", color: "#94a3b8", fontSize: 14, lineHeight: 1, padding: 0, marginLeft: 4 }}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg></button>
               )}
@@ -1359,7 +1359,7 @@ export default function ATSDashboard({ onNavigate }: ATSDashboardProps) {
 
         {/* Grid */}
         <div style={{ background: "#fff", borderRadius: 10, border: "1px solid #dbeafe", overflow: "hidden", boxShadow: "0 1px 6px rgba(30,64,175,0.07)" }}>
-          <div style={{ overflowX: "scroll", overflowY: "auto", maxHeight: "calc(100vh - 200px)", position: "relative", WebkitOverflowScrolling: "touch" }}>
+          <div className="ats-job-table" role="region" aria-label="Jobs table" tabIndex={0} style={{ overflowX: "auto", overflowY: "auto", maxHeight: "calc(100dvh - 200px)", position: "relative", WebkitOverflowScrolling: "touch" }}>
             <table style={{ borderCollapse: "collapse", minWidth: 2050, width: "max-content", tableLayout: "fixed" }}>
               <colgroup>
                 <col style={{ width: 40 }} />
@@ -1521,12 +1521,12 @@ export default function ATSDashboard({ onNavigate }: ATSDashboardProps) {
           </div>
 
           {/* Pagination */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 20px", borderTop: "1px solid #e2e8f0", background: "#fff" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "10px 16px", borderTop: "1px solid #e2e8f0", background: "#fff" }}>
             <span style={{ fontSize: 13, color: "#64748b" }}>
               {filteredJobs.length === 0 ? "0 records" : `${Math.min((jobPage - 1) * jobPerPage + 1, filteredJobs.length)} - ${Math.min(jobPage * jobPerPage, filteredJobs.length)} of ${filteredJobs.length}`}
             </span>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
               <button onClick={() => setJobPage(p => Math.max(1, p - 1))} disabled={jobPage === 1} style={{
                 height: 30, padding: "0 10px", display: "flex", alignItems: "center", gap: 4,
                 border: "1px solid #e2e8f0", borderRadius: 6, background: jobPage === 1 ? "#f9fafb" : "#fff",
@@ -1578,16 +1578,16 @@ export default function ATSDashboard({ onNavigate }: ATSDashboardProps) {
     <div style={{ fontFamily: "'IBM Plex Sans', 'Inter', -apple-system, sans-serif", background: "#f8fafc", minHeight: "100vh" }}>
 
       {/* -- Header -- */}
-      <div style={{
+      <div className="ats-page-banner" style={{
         background: `linear-gradient(135deg, #0f1e4d 0%, ${BRAND_DARK} 35%, #1d4ed8 75%, #2563eb 100%)`,
-        padding: "28px 40px 22px", color: "#fff", position: "relative", overflow: "hidden",
+        color: "#fff", position: "relative", overflow: "hidden",
       }}>
         {/* Decorative glows */}
         <div style={{ position: "absolute", top: -90, right: -50, width: 340, height: 340, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0) 65%)", pointerEvents: "none" }} />
         <div style={{ position: "absolute", bottom: -120, left: "32%", width: 280, height: 280, borderRadius: "50%", background: "radial-gradient(circle, rgba(99,102,241,0.3) 0%, rgba(99,102,241,0) 65%)", pointerEvents: "none" }} />
 
-        <div style={{ position: "relative", display: "flex", alignItems: "center", marginBottom: 24, gap: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14, flexShrink: 0 }}>
+        <div className="ats-page-banner-row" style={{ position: "relative", display: "flex", alignItems: "center", marginBottom: 24, gap: 16 }}>
+          <div className="ats-page-identity" style={{ display: "flex", alignItems: "center", gap: 14 }}>
             {onNavigate && (
               <button
                 onClick={() => onNavigate("dashboard")}
@@ -1617,15 +1617,15 @@ export default function ATSDashboard({ onNavigate }: ATSDashboardProps) {
                 <line x1="6" y1="20" x2="6" y2="14" />
               </svg>
             </div>
-            <div style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", textAlign: "center", maxWidth: "38%", minWidth: 260 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
-                <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.6px", lineHeight: 1.2, whiteSpace: "nowrap" }}>Recruiter Analytics</div>
+            <div className="ats-page-title">
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                <div style={{ fontSize: "clamp(18px, 3vw, 26px)", fontWeight: 800, letterSpacing: "-0.6px", lineHeight: 1.2 }}>Recruiter Analytics</div>
                 <span style={{ background: "rgba(255,255,255,0.16)", border: "1px solid rgba(255,255,255,0.25)", borderRadius: 99, padding: "2px 10px", fontSize: 10.5, fontWeight: 700, letterSpacing: "0.8px", textTransform: "uppercase", color: "rgba(255,255,255,0.9)", whiteSpace: "nowrap" }}>ATS</span>
               </div>
               <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.75)", marginTop: 4 }}>ZyncJobs ATS — Team Management Dashboard</div>
             </div>
           </div>
-          <div style={{ marginLeft: "auto", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <div className="ats-page-banner-actions" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
             <button onClick={() => fetchAts()} disabled={atsLoading} className="atsGlassBtn" style={{
               background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.28)", borderRadius: 10,
               padding: "8px 16px", fontSize: 12.5, fontWeight: 600, cursor: atsLoading ? "wait" : "pointer", color: "#fff",
@@ -1647,7 +1647,7 @@ export default function ATSDashboard({ onNavigate }: ATSDashboardProps) {
         </div>
 
         {/* Tabs — segmented control (centered) */}
-        <div style={{ position: "relative", display: "flex", justifyContent: "center", overflowX: "auto", maxWidth: "100%" }}>
+        <div className="ats-page-tabs" style={{ position: "relative", display: "flex", overflowX: "auto", maxWidth: "100%" }}>
           <div style={{
             display: "inline-flex", gap: 4,
             background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.18)",
@@ -1678,7 +1678,7 @@ export default function ATSDashboard({ onNavigate }: ATSDashboardProps) {
         `}</style>
       </div>
 
-      <div style={{ padding: "28px 40px 48px" }}>
+      <div className="ats-page-content">
 
         {atsLoading && (
           <div style={{ background: "#fff", borderRadius: 14, border: "1px solid #e2e8f0", padding: "36px", textAlign: "center", color: "#64748b", fontSize: 13, marginBottom: 16 }}>
@@ -1707,7 +1707,7 @@ export default function ATSDashboard({ onNavigate }: ATSDashboardProps) {
             </div>
 
             {/* Leaderboard + Pipeline summary */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 22, marginBottom: 26 }}>
+            <div className="ats-overview-grid" style={{ display: "grid", gap: 22, marginBottom: 26 }}>
               {/* Leaderboard */}
               <div style={{ background: "#fff", borderRadius: 14, border: "1px solid #e2e8f0", overflow: "hidden" }}>
                 <div style={{ padding: "16px 20px", borderBottom: "1px solid #f1f5f9", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -2117,7 +2117,7 @@ export default function ATSDashboard({ onNavigate }: ATSDashboardProps) {
                 sub="Performance metrics appear once recruiters start posting jobs and managing candidates."
               />
             ) : (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16, marginBottom: 20 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: 16, marginBottom: 20 }}>
                 {liveRecruiters.map(r => {
                   const maxApps = Math.max(1, ...liveRecruiters.map(x => x.apps));
                   return (

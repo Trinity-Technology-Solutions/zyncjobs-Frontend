@@ -1,3 +1,4 @@
+import SearchAutocomplete from './SearchAutocomplete';
 import React, { useState, useEffect, useRef } from "react";
 import { Search, MapPin, ArrowRight } from 'lucide-react';
 import * as THREE from 'three';
@@ -373,32 +374,14 @@ const NewHero: React.FC<NewHeroProps> = ({ onNavigate }) => {
             <div className="hero-search-field">
               <Search size={19} aria-hidden="true" />
               <div className="hero-search-input-wrap">
-              <label className="sr-only" htmlFor="hero-job-keywords">Keywords</label>
-              <input 
-                id="hero-job-keywords"
-                type="text" 
-                aria-label="Job title, skills, or company"
-                placeholder="Job title, skills, or company"
-                className="bg-transparent w-full min-w-0 outline-none text-gray-800 placeholder-gray-400 font-medium text-sm sm:text-base"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+              <SearchAutocomplete kind="job" value={searchTerm} onChange={setSearchTerm} placeholder="Job title, skills, or company" />
               </div>
             </div>
             
             <div className="hero-search-field">
               <MapPin size={19} aria-hidden="true" />
               <div className="hero-search-input-wrap">
-              <label className="sr-only" htmlFor="hero-job-location">Location</label>
-              <input 
-                id="hero-job-location"
-                type="text" 
-                aria-label="City or country"
-                placeholder="City or country"
-                className="bg-transparent w-full min-w-0 outline-none text-gray-800 placeholder-gray-400 font-medium text-sm sm:text-base"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-              />
+              <SearchAutocomplete kind="location" value={location} onChange={setLocation} placeholder="City, state, or country" />
               </div>
             </div>
 

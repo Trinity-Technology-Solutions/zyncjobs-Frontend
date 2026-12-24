@@ -717,26 +717,19 @@ export default function CareerCoachPage({ onNavigate, user, onLogout }: Props) {
       }
     >
       {/* 3-column candidate workspace: sidebars and center scroll independently */}
-      <div className="h-[calc(100vh-74px)] sm:h-[calc(100vh-82px)] lg:h-[calc(100vh-86px)] flex flex-col bg-[#f8fafc]">
+      <div className="h-[calc(100dvh-var(--header-h))] flex flex-col bg-[#f8fafc]">
         <Header onNavigate={onNavigate} user={user} onLogout={onLogout} />
 
         <div className="flex flex-1 min-h-0">
 
           {/* Mobile sidebar toggle — hidden when sidebar is open */}
-          {!showLeftSidebar && (
-            <button onClick={() => setShowLeftSidebar(true)}
-              className="md:hidden fixed top-24 left-3 z-40 w-9 h-9 bg-white text-[#2563eb] rounded-lg flex items-center justify-center shadow-md border border-[#bfdbfe] hover:bg-blue-50 transition-colors">
-              <MessageSquare className="w-4 h-4" />
-            </button>
-          )}
-
           {/* Mobile overlay backdrop */}
           {showLeftSidebar && (
             <div onClick={() => setShowLeftSidebar(false)} className="md:hidden fixed inset-0 z-30 bg-slate-900/30 backdrop-blur-xs" />
           )}
 
           {/* LEFT SIDEBAR — Clean candidate design */}
-          <aside className={`${showLeftSidebar ? 'fixed left-0 top-0 bottom-0 z-40 w-72' : 'hidden'} md:flex md:flex-shrink-0 md:w-[230px] bg-white border-r border-[#e2e8f0] text-slate-700 flex-col min-h-0`}>
+          <aside className={`${showLeftSidebar ? 'fixed left-0 top-[var(--header-h)] bottom-0 z-40 flex w-[min(288px,90vw)] md:static' : 'hidden'} md:flex md:flex-shrink-0 md:w-[230px] bg-white border-r border-[#e2e8f0] text-slate-700 flex-col min-h-0`}>
             <div className="flex-shrink-0 p-3.5 border-b border-[#e2e8f0]">
               <button onClick={resetChat} className="w-full flex items-center justify-center gap-2 bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-semibold px-3 py-2.5 rounded-md transition-colors shadow-xs">
                 <Plus className="w-4 h-4" /> New Chat
@@ -795,11 +788,18 @@ export default function CareerCoachPage({ onNavigate, user, onLogout }: Props) {
           </aside>
 
           {/* CENTER PANEL — full-height, proper scrollbar at right edge */}
-          <div className="flex-1 flex flex-col min-h-0 bg-[#f8fafc]">
+          <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#f8fafc]">
             {/* Sticky chat header — full-width background, centered content */}
             <div className="flex-shrink-0 bg-white border-b border-[#e2e8f0]">
               <div className="max-w-4xl mx-auto px-4 sm:px-6 py-3.5">
-                <BackButton fallback="/dashboard" className="mb-2.5" />
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <BackButton fallback="/dashboard" />
+                  <button type="button" onClick={() => setShowLeftSidebar(!showLeftSidebar)}
+                    aria-label="Chat history" aria-expanded={showLeftSidebar}
+                    className="md:hidden w-10 h-10 bg-white text-[#2563eb] rounded-lg flex items-center justify-center border border-[#bfdbfe] hover:bg-blue-50 transition-colors">
+                    <MessageSquare className="w-4 h-4" />
+                  </button>
+                </div>
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-lg bg-[#eff6ff] border border-[#bfdbfe] text-[#2563eb] flex items-center justify-center shadow-xs flex-shrink-0">
@@ -1018,7 +1018,7 @@ export default function CareerCoachPage({ onNavigate, user, onLogout }: Props) {
                     </button> */}
                     <textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={handleKeyDown}
                       placeholder={isListening ? '🎤 Listening...' : 'Ask anything about your career...'} rows={1}
-                      className="flex-1 resize-none outline-none text-sm text-slate-800 placeholder-slate-400 bg-transparent py-2 min-h-[40px]"
+                      className="flex-1 min-w-0 resize-none outline-none text-sm text-slate-800 placeholder-slate-400 bg-transparent py-2 min-h-[40px]"
                       style={{ lineHeight: '1.5', maxHeight: '120px' }}
                       onInput={e => { const t = e.currentTarget; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }} />
                     <button onClick={handleSend} disabled={(!input.trim() && !uploadedFile) || loading}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { RefreshCw, Clock, CheckSquare, AlertCircle, TrendingUp, MapPin, Eye, Users, BarChart3, Zap } from 'lucide-react';
 import { API_ENDPOINTS } from '../config/env';
+import { apiFetch } from '../api/apiFetch';
 import BackButton from '../components/BackButton';
 import JobRefreshButton from '../components/JobRefreshButton';
 import BulkJobRefresh from '../components/BulkJobRefresh';
@@ -59,7 +60,7 @@ const JobRefreshManagementPage: React.FC<JobRefreshManagementPageProps> = ({
   const fetchEmployerJobs = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${API_ENDPOINTS.BASE_URL}/jobs/employer/email/${encodeURIComponent(user?.email || '')}`);
+      const response = await apiFetch(`${API_ENDPOINTS.BASE_URL}/jobs/employer/email/${encodeURIComponent(user?.email || '')}`);
       if (response.ok) {
         const employerJobs = await response.json();
         // Sort by updatedAt descending so refreshed jobs appear at top

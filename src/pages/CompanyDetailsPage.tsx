@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Star, MapPin, X } from 'lucide-react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
@@ -186,6 +187,11 @@ const CompanyDetailsPage = ({ onNavigate, user, onLogout }: {
     }
   }, [user]);
 
+  const { pathname, search } = useLocation();
+  const linkedCompany = pathname.replace(/\/+$/, '') === '/company-details'
+    ? new URLSearchParams(search).get('company')?.trim()
+    : '';
+
   useEffect(() => {
     const loadCompanyData = async () => {
       const savedCompany = localStorage.getItem('selectedCompany');
@@ -197,9 +203,9 @@ const CompanyDetailsPage = ({ onNavigate, user, onLogout }: {
         website: user.companyWebsite || user.website,
         location: user.companyLocation || user.headquarters || user.location,
       } : null;
-      if (savedCompany || employerCompany?.name) {
+      if (linkedCompany || savedCompany || employerCompany?.name) {
         try {
-          const companyData = isEmployer && employerCompany?.name
+          const companyData = linkedCompany ? { name: linkedCompany } : isEmployer && employerCompany?.name
             ? employerCompany
             : savedCompany ? JSON.parse(savedCompany) : employerCompany;
           if (!companyData?.name) {
@@ -208,7 +214,7 @@ const CompanyDetailsPage = ({ onNavigate, user, onLogout }: {
           }
           // Seed the selected company so refreshes and company sub-features
           // continue to use the employer's own profile.
-          if (isEmployer && employerCompany?.name) {
+          if (!linkedCompany && isEmployer && employerCompany?.name) {
             localStorage.setItem('selectedCompany', JSON.stringify(companyData));
           }
           
@@ -249,7 +255,7 @@ const CompanyDetailsPage = ({ onNavigate, user, onLogout }: {
       setLoading(false);
     };
     loadCompanyData();
-  }, [isEmployer, user]);
+  }, [isEmployer, user, linkedCompany]);
   
   // Fetch real company data from API
   const fetchRealCompanyData = async (companyId: string) => {
@@ -1143,7 +1149,7 @@ const CompanyDetailsPage = ({ onNavigate, user, onLogout }: {
               {isCandidate && (
                 <div className="company-profile-panel bg-white rounded-lg border border-gray-200 p-6">
                   <div className="p-3 bg-gray-50 rounded-lg">
-                    <p className="text-sm text-gray-600 mb-2">Write a review & help millions!</p>
+                    <p className="text-sm text-gray-600 mb-2">Share your experience to help job seekers choose an employer.</p>
                     <p className="text-sm font-medium text-gray-900 mb-3">
                       Rate {company?.name} as a workplace
                     </p>
@@ -1520,7 +1526,7 @@ const CompanyDetailsPage = ({ onNavigate, user, onLogout }: {
 
       {/* Review Modal */}
       {showReviewModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 md:p-8">
             <div className="flex justify-between items-center mb-4 sm:mb-6">
               <h2 className="text-xl sm:text-2xl font-bold">Write a Review</h2>

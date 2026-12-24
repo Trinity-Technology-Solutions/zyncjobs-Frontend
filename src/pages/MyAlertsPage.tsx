@@ -79,7 +79,7 @@ const MyAlertsPage: React.FC<Props> = ({ onNavigate, user, onLogout }) => {
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
         <BackButton fallback="/dashboard" />
 
-        <div className="flex items-center justify-between mt-4 mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mt-4 mb-6">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">My Job Alerts</h1>
             <p className="text-sm text-gray-500 mt-0.5">
@@ -201,7 +201,7 @@ const AlertCard: React.FC<CardProps> = ({ alert, deleting, onEdit, onDelete, onP
       </div>
 
       {/* Actions */}
-      <div className="flex items-center gap-2 mt-4 pt-4 border-t border-gray-50">
+      <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-gray-50">
         <button
           onClick={onViewMatches}
           className="flex-1 text-center text-xs font-medium text-blue-600 hover:text-blue-800 py-1.5 rounded-lg hover:bg-blue-50 transition-colors"

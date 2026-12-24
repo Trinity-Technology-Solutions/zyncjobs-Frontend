@@ -3,10 +3,13 @@
 
 export const config = {
   // API Configuration
-  // For local dev: uses /api (proxied by Vite to qaapi backend)
-  // For builds: set VITE_API_URL environment variable if needed
+  // Relative URLs use the current origin, including Vite's development proxy.
   API_URL: import.meta.env.VITE_API_URL || '/api',
-  SOCKET_URL: import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000',
+  SOCKET_URL: import.meta.env.VITE_SOCKET_URL || (
+    /^https?:\/\//i.test(import.meta.env.VITE_API_URL || '')
+      ? new URL(import.meta.env.VITE_API_URL).origin
+      : typeof window !== 'undefined' ? window.location.origin : ''
+  ),
 
   // App Configuration
   APP_NAME: import.meta.env.VITE_APP_NAME || 'ZyncJobs',

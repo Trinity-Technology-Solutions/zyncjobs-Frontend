@@ -1,3 +1,4 @@
+import { candidateTools } from '../config/candidateHomeContent';
 import React from 'react';
 import './CandidateFeaturesSection.css';
 import {
@@ -68,13 +69,13 @@ const AccordionCards: React.FC<{ onNavigate?: (page: string, params?: { tab?: st
         return (
           <GlareCard
             key={card.title}
-            containerClassName="h-full w-full !aspect-auto [--radius:16px]"
+            containerClassName="h-full min-w-0 w-full !aspect-auto ![--radius:16px]"
             className="h-full !bg-white"
           >
             <button
               type="button"
               onClick={() => onNavigate?.(card.action, card.params)}
-              className="group relative block min-h-[254px] w-full overflow-hidden rounded-2xl bg-white p-5 text-left transition-all duration-200 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-inset"
+              className="group relative flex h-full min-w-0 w-full flex-col items-start rounded-2xl bg-white p-5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-inset"
             >
               <div
                 className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100"
@@ -84,11 +85,11 @@ const AccordionCards: React.FC<{ onNavigate?: (page: string, params?: { tab?: st
                 <Icon size={19} strokeWidth={1.8} />
               </div>
               <span className="absolute right-4 top-4 text-xs font-semibold text-slate-300">0{index + 1}</span>
-              <div className="mt-7">
+              <div className="mt-4 w-full [overflow-wrap:anywhere] lg:mt-6">
                 <h3 className="text-base font-bold tracking-tight text-slate-900">{card.title}</h3>
                 <p className="mt-2 text-sm leading-6 text-slate-600">{card.desc}</p>
               </div>
-              <div className="absolute inset-x-5 bottom-5 flex items-center gap-1.5 text-sm font-semibold text-blue-600">
+              <div className="mt-auto flex items-center gap-1.5 pt-4 text-sm font-semibold text-blue-600">
                 Explore feature
                 <ArrowRight size={15} className="transition-transform duration-200 group-hover:translate-x-1" />
               </div>
@@ -118,11 +119,11 @@ const CandidateFeaturesSection: React.FC<CandidateFeaturesSectionProps> = ({ onN
               <Sparkles size={12} /> Your career toolkit
             </span>
             <h2 id="candidate-resume-tools-title" className="mt-4 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
-              AI tools built for{' '}
-              <span className="bg-gradient-to-r from-blue-600 to-indigo-500 bg-clip-text text-transparent">your next move</span>
+              {candidateTools.title}{' '}
+              <span className="bg-gradient-to-r from-blue-600 to-indigo-500 bg-clip-text text-transparent">{candidateTools.highlight}</span>
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-slate-500 sm:text-base">
-              Build, optimize, and land — everything you need from resume to offer letter.
+              {candidateTools.description}
             </p>
           </div>
 
@@ -136,8 +137,8 @@ const CandidateFeaturesSection: React.FC<CandidateFeaturesSectionProps> = ({ onN
               style={{ background: 'linear-gradient(145deg, #2563eb 0%, #3b82f6 50%, #60a5fa 100%)', minHeight: '520px' }}>
               <div className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-white/20 group-hover:bg-white/30"><ArrowRight size={14} className="text-white" /></div>
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20"><FileText size={22} className="text-white" strokeWidth={1.8} /></div>
-              <h3 className="mt-5 text-2xl font-bold text-white">Resume Builder</h3>
-              <p className="mt-2 text-sm leading-6 text-blue-100">Create an ATS-friendly resume with guided sections and professional templates.</p>
+              <h3 className="mt-5 text-2xl font-bold text-white">{candidateTools.cards.resumeBuilder.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-blue-100">{candidateTools.cards.resumeBuilder.description}</p>
               {/* mini resume app window */}
               <div className="mt-5 flex-1 overflow-hidden rounded-2xl bg-white shadow-2xl">
                 {/* window bar */}
@@ -184,8 +185,8 @@ const CandidateFeaturesSection: React.FC<CandidateFeaturesSectionProps> = ({ onN
               style={{ background: 'linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%)' }}>
               <div className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 group-hover:bg-blue-200"><ArrowRight size={14} className="text-blue-600" /></div>
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-blue-200/60"><Sparkles size={18} className="text-blue-700" strokeWidth={1.8} /></span>
-              <h3 className="mt-3 text-base font-bold text-slate-900">AI Resume Analysis</h3>
-              <p className="mt-1 text-xs leading-5 text-slate-600">Score your resume and get AI feedback instantly.</p>
+              <h3 className="mt-3 text-base font-bold text-slate-900">{candidateTools.cards.resumeAnalysis.title}</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-600">{candidateTools.cards.resumeAnalysis.description}</p>
               {/* mini score dashboard */}
               <div className="mt-3 overflow-hidden rounded-2xl bg-white shadow-md">
                 <div className="bg-amber-500 px-3 py-2 flex items-center justify-between">
@@ -211,8 +212,8 @@ const CandidateFeaturesSection: React.FC<CandidateFeaturesSectionProps> = ({ onN
               style={{ background: 'linear-gradient(135deg, #e0e7ff 0%, #eef2ff 100%)' }}>
               <div className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 group-hover:bg-indigo-200"><ArrowRight size={14} className="text-indigo-600" /></div>
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-200/60"><Upload size={18} className="text-indigo-700" strokeWidth={1.8} /></span>
-              <h3 className="mt-3 text-base font-bold text-slate-900">Resume Parser</h3>
-              <p className="mt-1 text-xs leading-5 text-slate-600">Upload and extract your profile data automatically.</p>
+              <h3 className="mt-3 text-base font-bold text-slate-900">{candidateTools.cards.resumeParser.title}</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-600">{candidateTools.cards.resumeParser.description}</p>
               {/* mini parsed result */}
               <div className="mt-3 overflow-hidden rounded-2xl bg-white shadow-md">
                 <div className="bg-indigo-600 px-3 py-2"><span className="text-[10px] font-bold text-white">Parsed Successfully ✓</span></div>
@@ -236,8 +237,8 @@ const CandidateFeaturesSection: React.FC<CandidateFeaturesSectionProps> = ({ onN
               <div className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-white/20 group-hover:bg-white/30"><ArrowRight size={14} className="text-white" /></div>
               <div className="flex-1 min-w-0">
                 <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20"><Target size={20} className="text-white" strokeWidth={1.8} /></span>
-                <h3 className="mt-3 text-lg font-bold text-white">AI Skill Gap Analysis</h3>
-                <p className="mt-1 text-sm leading-6 text-emerald-100">Compare your profile with a target role and find what to learn next.</p>
+                <h3 className="mt-3 text-lg font-bold text-white">{candidateTools.cards.skillGap.title}</h3>
+                <p className="mt-1 text-sm leading-6 text-emerald-100">{candidateTools.cards.skillGap.description}</p>
               </div>
               {/* mini gap UI */}
               <div className="ml-4 w-2/5 overflow-hidden rounded-2xl bg-white/10 p-3 backdrop-blur-sm">
@@ -262,8 +263,8 @@ const CandidateFeaturesSection: React.FC<CandidateFeaturesSectionProps> = ({ onN
               style={{ background: 'linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%)' }}>
               <div className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 group-hover:bg-blue-200"><ArrowRight size={14} className="text-blue-600" /></div>
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-blue-200/60"><Wand2 size={18} className="text-blue-700" strokeWidth={1.8} /></span>
-              <h3 className="mt-3 text-base font-bold text-slate-900">JD Optimization</h3>
-              <p className="mt-1 text-xs leading-5 text-slate-600">Tailor your resume to any job description with AI.</p>
+              <h3 className="mt-3 text-base font-bold text-slate-900">{candidateTools.cards.jdOptimization.title}</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-600">{candidateTools.cards.jdOptimization.description}</p>
               <div className="mt-3 overflow-hidden rounded-2xl bg-white shadow-md">
                 <div className="bg-blue-600 px-3 py-1.5 flex justify-between items-center">
                   <span className="text-[10px] font-bold text-white">Match Analysis</span>
@@ -293,8 +294,8 @@ const CandidateFeaturesSection: React.FC<CandidateFeaturesSectionProps> = ({ onN
               style={{ background: 'linear-gradient(135deg, #e0e7ff 0%, #eef2ff 100%)' }}>
               <div className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 group-hover:bg-indigo-200"><ArrowRight size={14} className="text-indigo-600" /></div>
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-200/60"><Mail size={18} className="text-indigo-700" strokeWidth={1.8} /></span>
-              <h3 className="mt-3 text-base font-bold text-slate-900">AI Cover Letter</h3>
-              <p className="mt-1 text-xs leading-5 text-slate-600">Draft a role-specific cover letter in seconds.</p>
+              <h3 className="mt-3 text-base font-bold text-slate-900">{candidateTools.cards.coverLetter.title}</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-600">{candidateTools.cards.coverLetter.description}</p>
               <div className="mt-3 overflow-hidden rounded-2xl bg-white shadow-md">
                 <div className="border-b border-slate-100 px-3 py-2">
                   <div className="flex items-center gap-2 text-[9px] text-slate-400">
@@ -326,8 +327,8 @@ const CandidateFeaturesSection: React.FC<CandidateFeaturesSectionProps> = ({ onN
               style={{ background: 'linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%)' }}>
               <div className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 group-hover:bg-blue-200"><ArrowRight size={14} className="text-blue-600" /></div>
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-blue-200/60"><Bot size={18} className="text-blue-700" strokeWidth={1.8} /></span>
-              <h3 className="mt-3 text-base font-bold text-slate-900">AI Career Coach</h3>
-              <p className="mt-1 text-xs leading-5 text-slate-600">Get guidance, role suggestions, and next steps.</p>
+              <h3 className="mt-3 text-base font-bold text-slate-900">{candidateTools.cards.careerCoach.title}</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-600">{candidateTools.cards.careerCoach.description}</p>
               <div className="mt-3 overflow-hidden rounded-2xl bg-white shadow-md">
                 <div className="bg-blue-500 px-3 py-1.5 flex items-center gap-2">
                   <div className="h-4 w-4 rounded-full bg-white/30 flex items-center justify-center"><Bot size={9} className="text-white" /></div>
@@ -357,8 +358,8 @@ const CandidateFeaturesSection: React.FC<CandidateFeaturesSectionProps> = ({ onN
               <div className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-white/20 group-hover:bg-white/30"><ArrowRight size={14} className="text-white" /></div>
               <div className="flex-1 min-w-0">
                 <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20"><MessageSquareText size={20} className="text-white" strokeWidth={1.8} /></span>
-                <h3 className="mt-3 text-lg font-bold text-white">Interview Prep</h3>
-                <p className="mt-1 text-sm leading-6 text-indigo-100">Practice questions and tips before meeting an employer.</p>
+                <h3 className="mt-3 text-lg font-bold text-white">{candidateTools.cards.interviewPrep.title}</h3>
+                <p className="mt-1 text-sm leading-6 text-indigo-100">{candidateTools.cards.interviewPrep.description}</p>
               </div>
               {/* mini interview UI */}
               <div className="ml-4 w-2/5 overflow-hidden rounded-2xl bg-white/10 backdrop-blur-sm">
@@ -386,8 +387,8 @@ const CandidateFeaturesSection: React.FC<CandidateFeaturesSectionProps> = ({ onN
               style={{ background: 'linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%)' }}>
               <div className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 group-hover:bg-blue-200"><ArrowRight size={14} className="text-blue-600" /></div>
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-blue-200/60"><CheckCircle2 size={18} className="text-blue-700" strokeWidth={1.8} /></span>
-              <h3 className="mt-3 text-base font-bold text-slate-900">Skill Check</h3>
-              <p className="mt-1 text-xs leading-5 text-slate-600">Validate your knowledge with assessments.</p>
+              <h3 className="mt-3 text-base font-bold text-slate-900">{candidateTools.cards.skillCheck.title}</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-600">{candidateTools.cards.skillCheck.description}</p>
               <div className="mt-3 overflow-hidden rounded-2xl bg-white shadow-md">
                 <div className="bg-blue-600 px-3 py-1.5 flex justify-between">
                   <span className="text-[10px] font-bold text-white">Your Scores</span>

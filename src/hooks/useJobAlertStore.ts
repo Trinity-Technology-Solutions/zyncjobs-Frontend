@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { io, Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { alertNotifAPI, AlertNotification, alertsAPI, JobAlert } from '../api/jobAlerts';
 import { config } from '../config/env';
 
@@ -180,14 +180,18 @@ export function useJobAlertStore(userEmail: string | undefined) {
     fetchNotifications();
     const interval = setInterval(fetchNotifications, POLL_MS);
     let socket: Socket | null = null;
-    try {
-      socket = io(config.SOCKET_URL, { transports: ['websocket', 'polling'], reconnection: false, timeout: 3000 });
-      socketRef.current = socket;
-      socket.on('connect_error', () => { socket?.disconnect(); });
-      socket.on(`job_alert_notification:${userEmail}`, fetchNotifications);
-    } catch { /* socket optional */ }
+    let disposed = false;
+    void import('socket.io-client').then(({ io }) => {
+      if (disposed) return;
+      const connection = io(config.SOCKET_URL, { transports: ['websocket', 'polling'], reconnection: false, timeout: 3000 });
+      socket = connection;
+      socketRef.current = connection;
+      connection.on('connect_error', () => connection.disconnect());
+      connection.on(`job_alert_notification:${userEmail}`, fetchNotifications);
+    }).catch(() => {});
     return () => {
       clearInterval(interval);
+      disposed = true;
       socket?.disconnect();
     };
   }, [userEmail]); // eslint-disable-line react-hooks/exhaustive-deps

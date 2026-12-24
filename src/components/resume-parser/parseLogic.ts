@@ -1,3 +1,5 @@
+type Accomplishment = string | { name?: string; description?: string };
+
 export interface ParsedResume {
   profile: {
     name: string;
@@ -11,7 +13,11 @@ export interface ParsedResume {
   workExperiences: { jobTitle: string; company: string; location?: string; date: string; descriptions: string[] }[];
   educations: { degree: string; school: string; date: string; gpa?: string; descriptions?: string[] }[];
   projects?: { name: string; date?: string; descriptions?: string[]; description?: string }[];
-  competitions?: string[];
+  competitions?: Accomplishment[];
+  awards?: Accomplishment[];
+  workshops?: Accomplishment[];
+  publications?: Accomplishment[];
+  academicAchievements?: Accomplishment[];
   certifications?: { name: string; provider: string; date: string }[];
   softSkills?: string[];
   tools?: string[];
@@ -115,13 +121,18 @@ function isLikelyName(line: string): boolean {
   return true;
 }
 
+const MIXED_ACCOMPLISHMENT_HEADING = /^(?:competitions?|hackathons?|workshops?|certifications?|awards?|publications?|conferences?)(?:\s*(?:,|\/|&|and)\s*(?:competitions?|hackathons?|workshops?|certifications?|awards?|publications?|conferences?))+$/i;
+const PROJECT_HEADING = /^(?:(?:key|selected|personal|academic|technical|professional|major)\s+)?projects?$/i;
+const INTERNSHIP_HEADING = /^internships?(?:\s+(?:experience|training|history))?$/i;
+
 function extractSection(lines: string[], headingPattern: RegExp): string[] {
   const startIdx = lines.findIndex(l => headingPattern.test(l.trim()));
   if (startIdx < 0) return [];
   const result: string[] = [];
   for (let i = startIdx + 1; i < lines.length; i++) {
     const trimmed = lines[i].trim();
-    if (trimmed && HEADING_PATTERN.test(trimmed)) break;
+    const heading = trimmed.replace(/:$/, '');
+    if (heading && (HEADING_PATTERN.test(heading) || PROJECT_HEADING.test(heading) || INTERNSHIP_HEADING.test(heading) || MIXED_ACCOMPLISHMENT_HEADING.test(heading))) break;
     if (trimmed) result.push(trimmed);
   }
   return result;
@@ -452,7 +463,7 @@ function parseResumeLocally(text: string): ParsedResume {
   }
 
   // Projects
-  const projSection = extractSection(lines, /^(personal\s+|academic\s+)?projects?$/i);
+  const projSection = extractSection(lines, PROJECT_HEADING);
   const projects: ParsedResume['projects'] = [];
   if (projSection.length > 0) {
     let cur: { name: string; date?: string; descriptions: string[]; description?: string } | null = null;
@@ -615,7 +626,7 @@ export async function parseResumeFromText(
 
   try {
     const textHash = await hashText(text);
-    const cKey = cacheKey('resume-parse-v20', textHash);
+    const cKey = cacheKey('resume-parse-v21', textHash);
     const cached = getCached<ParsedResume>(cKey);
     if (cached) { onStatus?.('ai'); return cached; }
 
@@ -672,6 +683,10 @@ export async function parseResumeFromText(
           projects: raw.projects || [],
           certifications: (raw.certifications || []).map((c: any) => ({ name: c.name || '', provider: c.issuer || c.provider || '', date: String(c.year || c.date || '') })),
           competitions: raw.competitions || [],
+          awards: raw.awards || [],
+          workshops: raw.workshops || [],
+          publications: raw.publications || [],
+          academicAchievements: raw.academicAchievements || [],
         }
       : {
           ...raw,
@@ -781,15 +796,14 @@ export async function parseResumeFromText(
         : fixedAiWork,
       // Education: local first, AI fallback
       educations: cleanLocalEdu.length > 0 ? cleanLocalEdu : cleanAiEdu,
-      // Projects: AI if valid (2+ word names), else local
-      projects: localResult.projects?.length
-        ? localResult.projects
-        : aiProjects,
+      projects: Array.isArray(p.projects) ? aiProjects : localResult.projects,
       summary: (p.summary || '').trim() || localResult.summary || '',
-      competitions: p.competitions?.length ? p.competitions : (localResult.competitions || []),
-      certifications: p.certifications?.length
-        ? p.certifications.map((c: any) => ({ name: c.name || '', provider: c.provider || '', date: c.date || '' }))
-        : (localResult.certifications || []),
+      competitions: Array.isArray(p.competitions) ? p.competitions : localResult.competitions,
+      awards: Array.isArray(p.awards) ? p.awards : localResult.awards,
+      workshops: Array.isArray(p.workshops) ? p.workshops : localResult.workshops,
+      publications: Array.isArray(p.publications) ? p.publications : localResult.publications,
+      academicAchievements: Array.isArray(p.academicAchievements) ? p.academicAchievements : localResult.academicAchievements,
+      certifications: Array.isArray(p.certifications) ? p.certifications : localResult.certifications,
       softSkills: p.softSkills?.length ? p.softSkills : (localResult.softSkills || []),
       tools: p.tools?.length ? p.tools : (localResult.tools || []),
     };

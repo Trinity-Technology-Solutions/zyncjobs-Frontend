@@ -153,19 +153,10 @@ const PrivacySettingsPage: React.FC<Props> = ({ onNavigate, user: propUser, onLo
       if (isEmployer) {
         // Fetch jobs posted by this employer
         try {
-          const res = await fetch(`${API}/jobs?employerEmail=${encodeURIComponent(email)}&limit=200`, { headers: authHeaders });
+          const res = await fetch(`${API}/jobs/employer/email/${encodeURIComponent(email)}`, { headers: authHeaders });
           if (res.ok) {
             const data = await res.json();
-            const arr: any[] = Array.isArray(data) ? data : (data.jobs || []);
-            // Accept jobs matching by email OR by userId (postedBy field)
-            jobs = arr.filter((j: any) =>
-              j.employerEmail?.toLowerCase() === email.toLowerCase() ||
-              j.postedBy?.toLowerCase() === email.toLowerCase() ||
-              j.postedByEmail?.toLowerCase() === email.toLowerCase() ||
-              String(j.userId || j.employerId) === String(userId)
-            );
-            // If filter returns nothing, trust the endpoint already scoped to employer
-            if (jobs.length === 0) jobs = arr;
+            jobs = Array.isArray(data) ? data : (data.jobs || []);
           }
         } catch { /* empty */ }
 

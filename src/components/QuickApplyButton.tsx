@@ -1,3 +1,4 @@
+import { ScreeningDrawer, type ScreeningAnswers, type ScreeningQuestion } from './ScreeningDrawer';
 import React, { useState, useEffect } from 'react';
 import { API_ENDPOINTS } from '../config/env';
 import { apiFetch } from '../api/apiFetch';
@@ -21,6 +22,8 @@ const QuickApplyButton: React.FC<QuickApplyButtonProps> = ({
   onSuccess,
   className = ''
 }) => {
+  const [screeningError, setScreeningError] = useState('');
+  const [screening, setScreening] = useState<ScreeningQuestion[] | null>(null);
   const [isApplying, setIsApplying] = useState(false);
   const [hasApplied, setHasApplied] = useState(false);
   const [hasResume, setHasResume] = useState<boolean | null>(null);
@@ -67,7 +70,9 @@ const QuickApplyButton: React.FC<QuickApplyButtonProps> = ({
     }
   };
 
-  const handleQuickApply = async () => {
+  const handleQuickApply = async (screeningAnswers?: ScreeningAnswers) => {
+    if (isApplying) return;
+    setScreeningError('');
     const currentUser = user || JSON.parse(localStorage.getItem('user') || '{}');
 
     if (!currentUser?.email || (!currentUser?.name && !currentUser?.fullName)) {
@@ -102,6 +107,7 @@ const QuickApplyButton: React.FC<QuickApplyButtonProps> = ({
         candidatePhone: currentUser.phone || '',
         resumeUrl: resumeValidation.resumeUrl,
         isQuickApply: true,
+        screeningAnswers,
         coverLetter: 'Applied using Quick Apply'
       };
 
@@ -112,16 +118,27 @@ const QuickApplyButton: React.FC<QuickApplyButtonProps> = ({
       });
 
       const result = await response.json();
+      if (response.status === 409 && result.code === 'SCREENING_REQUIRED' && Array.isArray(result.questions)) {
+        setScreening(result.questions);
+        if (screeningAnswers) setScreeningError(result.error);
+        return;
+      }
       if (response.ok) {
+        setScreening(null);
         setHasApplied(true);
         onSuccess?.();
         window.dispatchEvent(new CustomEvent("zync:alert", { detail: { message: "✅ Applied successfully! Your resume has been sent to the employer." } }));
       } else {
         const errorMsg = result.errors?.[0]?.msg || result.error || 'Application failed';
-        window.dispatchEvent(new CustomEvent("zync:alert", { detail: { message: String(errorMsg) } }));
+        if (screeningAnswers) setScreeningError(String(errorMsg));
+        else window.dispatchEvent(new CustomEvent("zync:alert", { detail: { message: String(errorMsg) } }));
       }
     } catch (error) {
       console.error('Quick apply error:', error);
+      if (screeningAnswers) {
+        setScreeningError('Application failed. Please try again.');
+        return;
+      }
       window.dispatchEvent(new CustomEvent("zync:alert", { detail: { message: "Application failed. Please try again." } }));
     } finally {
       setIsApplying(false);
@@ -173,14 +190,17 @@ const QuickApplyButton: React.FC<QuickApplyButtonProps> = ({
   }
 
   return (
+    <>
+    {screening && <ScreeningDrawer title={jobTitle} questions={screening} error={screeningError} busy={isApplying} onClose={() => setScreening(null)} onSubmit={handleQuickApply} />}
     <button
-      onClick={handleQuickApply}
+      onClick={() => void handleQuickApply()}
       disabled={isApplying}
       className={`flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-50 ${className}`}
     >
       <Zap className="w-4 h-4" />
       <span>{isApplying ? 'Applying...' : 'Quick Apply'}</span>
     </button>
+    </>
   );
 };
 

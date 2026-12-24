@@ -137,10 +137,9 @@ const AssessmentReviewPage: React.FC<AssessmentReviewPageProps> = ({ assessmentI
   const isPassed = score >= 70;
   const verdict = (q: any): boolean | undefined => {
     if (q.gradingStatus === 'pending') return undefined;
-    if (typeof q.isCorrect === 'boolean') return q.isCorrect;
     const key = assessmentOptionIndex(q.correct ?? q.correctAnswer, q.options);
-    if (key !== undefined) return assessmentOptionIndex(q.userAnswer, q.options) === key;
-    return undefined;
+    if (key !== undefined && q.userAnswer != null) return assessmentOptionIndex(q.userAnswer, q.options) === key;
+    return typeof q.isCorrect === 'boolean' ? q.isCorrect : undefined;
   };
   const correctCount = questions.filter((q: any) => verdict(q) === true).length;
   const wrongCount = questions.filter((q: any) => verdict(q) === false).length;
@@ -220,7 +219,7 @@ const AssessmentReviewPage: React.FC<AssessmentReviewPageProps> = ({ assessmentI
               <div className="space-y-4 sm:space-y-5">
                 {questions.map((q: any, idx: number) => {
                   const isMcq = q.type === 'mcq' || Array.isArray(q.options);
-                  const correctVal = q.correctAnswer !== undefined ? q.correctAnswer : q.correct;
+                  const correctVal = q.correct ?? q.correctAnswer;
                   const userAns = assessmentOptionIndex(q.userAnswer, q.options);
                   const correctAns = assessmentOptionIndex(correctVal, q.options);
                   const isCorrect = verdict(q);
@@ -229,8 +228,8 @@ const AssessmentReviewPage: React.FC<AssessmentReviewPageProps> = ({ assessmentI
                     <div key={idx} style={{
                       borderRadius: '16px',
                       padding: '16px',
-                      border: `1.5px solid ${isCorrect ? '#6ee7b7' : isMcq ? '#fca5a5' : '#e5e7eb'}`,
-                      backgroundColor: isCorrect ? '#f0fdf4' : isMcq ? '#fff5f5' : '#fafafa'
+                      border: `1.5px solid ${isCorrect ? '#6ee7b7' : isCorrect === false ? '#fca5a5' : '#e5e7eb'}`,
+                      backgroundColor: isCorrect ? '#f0fdf4' : isCorrect === false ? '#fff5f5' : '#fafafa'
                     }}>
                       {/* Question header */}
                       <div className="flex items-start gap-2 sm:gap-3 mb-3">
@@ -238,7 +237,7 @@ const AssessmentReviewPage: React.FC<AssessmentReviewPageProps> = ({ assessmentI
                           flexShrink: 0, width: 22, height: 22, borderRadius: '50%',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           color: '#fff', fontSize: 11, fontWeight: 700,
-                          backgroundColor: isCorrect ? '#34d399' : isMcq ? '#f87171' : '#94a3b8'
+                          backgroundColor: isCorrect ? '#34d399' : isCorrect === false ? '#f87171' : '#94a3b8'
                         }}>{idx + 1}</span>
                         <p className="text-sm font-medium text-gray-800 leading-relaxed flex-1">{qText}</p>
                         {isMcq && isCorrect !== undefined && (isCorrect

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { ChevronRight, Briefcase, MapPin, Bookmark, Clock, Search, Filter, RefreshCw } from 'lucide-react';
+import { ChevronRight, Briefcase, MapPin, Bookmark, Clock, Search, Filter, RefreshCw, Edit } from 'lucide-react';
 import { getApplicationJobId, getId } from '../utils/getId';
 import { decodeHtmlEntities, formatDate, formatSalary, formatJobDescription } from '../utils/textUtils';
 import { getSafeCompanyLogo } from '../utils/logoUtils';
@@ -540,38 +540,33 @@ const MyJobsPage: React.FC<MyJobsPageProps> = ({ onNavigate, user, onLogout }) =
     }
 
     return (
-    <div key={jobKey} className="portal-job-card portal-job-card-framed employer-job-card group relative bg-white rounded-2xl border border-gray-200 hover:border-blue-300 hover:shadow-xl transition-all duration-300 overflow-hidden">
-      {/* Gradient Header */}
-      <div className="h-2 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500"></div>
-      
-      {/* Checkbox for selection */}
-      {showCheckbox && (
-        <div className="posted-job-checkbox absolute top-4 left-4 z-10">
-          <input
-            type="checkbox"
-            checked={selectedJobs.includes(jobId)}
-            onChange={() => {
-              if (selectedJobs.includes(jobId)) {
-                setSelectedJobs(prev => prev.filter(id => id !== jobId));
-              } else {
-                setSelectedJobs(prev => [...prev, jobId]);
-              }
-            }}
-            className="w-5 h-5 rounded border-2 border-gray-300 text-blue-600 focus:ring-blue-500 bg-white shadow-sm"
-          />
-        </div>
-      )}
-      
-      <div className={`posted-job-body p-6 pt-8 ${showCheckbox ? 'has-selection' : ''}`}>
-        {/* Header Section */}
-        <div className="flex items-start gap-4 mb-4">
+    <article key={jobKey} className="portal-job-card portal-job-card-framed employer-job-card bg-white border transition-colors" data-selected={showCheckbox && selectedJobs.includes(jobId)}>
+      <div className="posted-job-body">
+        <div className="posted-job-header">
+          {showCheckbox && (
+            <label className="posted-job-checkbox">
+              <input
+                type="checkbox"
+                aria-label={`Select ${job.jobTitle || job.title || 'job'}`}
+                checked={selectedJobs.includes(jobId)}
+                onChange={() => {
+                  if (selectedJobs.includes(jobId)) {
+                    setSelectedJobs(prev => prev.filter(id => id !== jobId));
+                  } else {
+                    setSelectedJobs(prev => [...prev, jobId]);
+                  }
+                }}
+                className="w-5 h-5 rounded border-2 border-gray-300 text-blue-600 focus:ring-blue-500 bg-white shadow-sm"
+              />
+            </label>
+          )}
           {/* Company Logo */}
           <div className="flex-shrink-0">
-            <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 border-2 border-blue-200 flex items-center justify-center shadow-sm">
+            <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center">
               <img
                 src={companyLogos[(job.company || job.companyName || '').toLowerCase()] || getSafeCompanyLogo(job)}
                 alt={`${job.company || job.companyName} logo`}
-                className="w-10 h-10 object-contain"
+                className="w-9 h-9 object-contain"
                 onError={(e) => {
                   const img = e.target as HTMLImageElement;
                   const name = job.company || job.companyName || '';
@@ -590,39 +585,37 @@ const MyJobsPage: React.FC<MyJobsPageProps> = ({ onNavigate, user, onLogout }) =
           
           {/* Company Info & Date */}
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between mb-2">
-              <h4 className="text-sm font-bold text-blue-600 uppercase tracking-wider">{job.company}</h4>
-              <span className="text-xs font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
-                {formatDate(job.createdAt)}
-              </span>
-            </div>
-            
-            {/* Job Title */}
-            <h3 className="text-xl font-bold text-gray-900 hover:text-blue-600 cursor-pointer mb-3 line-clamp-2 leading-tight">
+            <h3 className="font-bold text-gray-900 break-words">
               {job.jobTitle || job.title}
             </h3>
-            {actionType === 'posted' && (job.jobCode || job.positionId) && (
-              <p className="mb-3 break-words text-xs font-medium text-slate-600">Job ID {job.jobCode || job.positionId}</p>
-            )}
+            <p className="text-sm text-slate-600 break-words">{job.company || job.companyName}</p>
           </div>
+          {job.createdAt && <span className="posted-job-date"><Clock size={14} aria-hidden="true" />{formatDate(job.createdAt)}</span>}
         </div>
         
         {/* Job Details Tags */}
-        <div className="flex flex-wrap gap-2 mb-4">
-          <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-1.5 rounded-lg">
-            <MapPin className="w-4 h-4 text-gray-600" />
-            <span className="text-sm font-medium text-gray-700">{job.location}</span>
-          </div>
+        <div className="posted-job-meta">
+          {job.location && (
+            <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-1.5 rounded-lg">
+              <MapPin className="w-4 h-4 text-gray-600" />
+              <span className="text-sm font-medium text-gray-700">{job.location}</span>
+            </div>
+          )}
           {formatSalary(job.salary, job.currency || job.salary?.currency) && (
             <div className="flex items-center gap-1.5 bg-green-50 border border-green-200 px-3 py-1.5 rounded-lg">
               <span className="text-sm font-semibold text-green-700">{formatSalary(job.salary, job.currency || job.salary?.currency)}</span>
             </div>
           )}
-          <div className="flex items-center gap-1.5 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-lg">
+          {(job.type || job.jobType) && (
+          <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-1.5 rounded-lg">
             <Briefcase className="w-4 h-4 text-blue-600" />
-            <span className="text-sm font-medium text-blue-700">{job.type}</span>
+            <span className="text-sm font-medium text-gray-700">{job.type || job.jobType}</span>
           </div>
-          {job.positionId && actionType === 'posted' && (
+          )}
+          {actionType === 'posted' && (job.jobCode || job.positionId) && (
+            <span>Job ID {job.jobCode || job.positionId}</span>
+          )}
+          {job.jobCode && job.positionId && job.jobCode !== job.positionId && actionType === 'posted' && (
             <div className="flex items-center gap-1.5 bg-purple-50 border border-purple-200 px-3 py-1.5 rounded-lg">
               <span className="text-sm font-semibold text-purple-600">PID: {job.positionId}</span>
             </div>
@@ -669,6 +662,22 @@ const MyJobsPage: React.FC<MyJobsPageProps> = ({ onNavigate, user, onLogout }) =
                     ? `${applicationCountsMap[jobId] || 0} ${applicationCountsMap[jobId] === 1 ? 'application' : 'applications'}`
                     : 'View applications'}
                 </button>
+                <button type="button" className="posted-job-applications" disabled={!jobId}
+                  onClick={() => onNavigate('dashboard', { screeningJobId: jobId })}>
+                  AI Screening
+                </button>
+                <button
+                  type="button"
+                  disabled={!jobId}
+                  onClick={() => {
+                    localStorage.setItem('editJobData', JSON.stringify(job));
+                    onNavigate('job-posting');
+                  }}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Edit className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Edit Job
+                </button>
                 <button 
                   onClick={() => deleteJob(getId(job))}
                   disabled={(applicationCountsMap[jobId] || 0) > 0}
@@ -690,7 +699,7 @@ const MyJobsPage: React.FC<MyJobsPageProps> = ({ onNavigate, user, onLogout }) =
           </div>
         )}
       </div>
-    </div>
+    </article>
     );
   };
 
@@ -710,7 +719,16 @@ const MyJobsPage: React.FC<MyJobsPageProps> = ({ onNavigate, user, onLogout }) =
           <div className="posted-jobs-page-header flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 sm:mb-8 gap-4">
             <div className="min-w-0">
               {user?.type === 'employer' ? (
-                <div className="posted-jobs-heading"><h1>Posted Jobs</h1><p>Jobs you have posted. Open a role to review its candidates, or manage all postings in Job Management.</p><div className="posted-jobs-heading-actions"><button type="button" onClick={() => onNavigate('job-management')}>Job Management</button><button type="button" onClick={() => { localStorage.removeItem('editJobData'); onNavigate('job-posting-selection'); }}>Post a job</button></div></div>
+                <div className="posted-jobs-heading">
+                  <div>
+                    <h1>Posted Jobs</h1>
+                    <p>Review applications and manage your job postings.</p>
+                  </div>
+                  <div className="posted-jobs-heading-actions">
+                    <button type="button" onClick={() => onNavigate('job-management')}>Job Management</button>
+                    <button type="button" onClick={() => { localStorage.removeItem('editJobData'); onNavigate('job-posting-selection'); }}>Post a job</button>
+                  </div>
+                </div>
               ) : (
                 <div className="saved-jobs-heading"><p className="saved-jobs-eyebrow">YOUR CAREER SHORTLIST</p><h1>Saved Jobs</h1><p>Keep opportunities you like in one place. Review the details and apply when you are ready.</p></div>
               )}

@@ -1,12 +1,15 @@
 export function assessmentOptionIndex(value: unknown, options: unknown): number | undefined {
   if (!Array.isArray(options) || value == null) return undefined;
-  const normalize = (text: string) => text.trim().replace(/^[A-Z][.)]\s+/i, '').replace(/\s+/g, ' ').toLowerCase();
+  const normalize = (text: string) => text.trim().replace(/^[A-Z][.)]\s+/i, '').trim();
   if (typeof value === 'string') {
     const text = value.trim();
     if (!text) return undefined;
     if (!/^\d+$/.test(text)) {
-      const byText = options.findIndex(option => typeof option === 'string' && normalize(option) === normalize(text));
-      if (byText >= 0) return byText;
+      const exact = options.indexOf(text);
+      if (exact >= 0) return exact;
+      const normalized = normalize(text);
+      const index = options.findIndex(option => typeof option === 'string' && normalize(option) === normalized);
+      if (index >= 0 && !options.some((option, i) => i > index && typeof option === 'string' && normalize(option) === normalized)) return index;
       const letter = text.match(/^([A-Z])[.)]?$/i);
       if (!letter) return undefined;
       value = letter[1].toUpperCase().charCodeAt(0) - 65;

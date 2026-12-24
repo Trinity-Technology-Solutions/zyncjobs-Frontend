@@ -2,6 +2,7 @@ import EmployerFeatureGuide from '../components/EmployerFeatureGuide';
 ﻿import React, { useState } from 'react';
 import BackButton from '../components/BackButton';
 import Notification from '../components/Notification';
+import { API_BASE_URL } from '../config/env';
 import { sendAIMessage } from '../services/aiChatService';
 import { JobParser } from '../utils/jobParser';
 import { extractFixedJobSalary } from '../utils/jobSalary';
@@ -85,7 +86,7 @@ const JobParsingPage: React.FC<JobParsingPageProps> = ({ onNavigate }) => {
   };
 
   const parseJobDescription = async (description: string) => {
-    const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+    const API_BASE = API_BASE_URL.replace(/\/$/, '');
     const base = API_BASE.endsWith('/api') ? API_BASE : `${API_BASE}/api`;
 
     // Step 1: AI parses first â€” always (via backend to keep API key secure)

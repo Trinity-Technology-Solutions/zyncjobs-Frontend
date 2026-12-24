@@ -80,7 +80,7 @@ class BackendMonitor implements ServiceMonitor {
         pingController.abort();
       }, 5000);
 
-      const basicResponse = await fetch('/api/ping', { 
+      const basicResponse = await fetch(`${API_ENDPOINTS.BASE_URL}/ping`, {
         method: 'GET',
         signal: pingController.signal
       }).finally(() => clearTimeout(pingTimer)) as Response;

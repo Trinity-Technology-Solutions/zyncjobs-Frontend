@@ -40,9 +40,8 @@ export default function UserDetailsModal({ userId, onClose, onAction, onDeleted 
             if (jobsRes.ok) {
               const jobsData = await jobsRes.json();
               setPostedJobs(jobsData.jobs ?? jobsData ?? []);
-            } else {
-              // fallback: filter by employerId
-              const fallback = await apiFetch(`${API_ENDPOINTS.JOBS}?employerId=${userId}&limit=100`, { headers: authHeaders() });
+            } else if (userData.email) {
+              const fallback = await apiFetch(`${API_ENDPOINTS.JOBS}/employer/email/${encodeURIComponent(userData.email)}`, { headers: authHeaders() });
               if (fallback.ok) {
                 const fd = await fallback.json();
                 setPostedJobs(fd.jobs ?? fd ?? []);

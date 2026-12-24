@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
-import { generateJobShareContent, shareToFacebook, copyToClipboard } from '../utils/socialShare';
+import { generateJobShareContent, shareToLinkedIn, shareToWhatsApp, shareToFacebook, copyToClipboard } from '../utils/socialShare';
 
 interface JobShareModalProps {
   isOpen: boolean;
@@ -28,11 +28,8 @@ const JobShareModal: React.FC<JobShareModalProps> = ({ isOpen, onClose, job }) =
   const currentUrl = shareContent.url;
   const jobTitle = shareContent.title;
   const description = shareContent.description;
-  const companyTag = shareContent.hashtags[1] || 'Jobs';
-
   const handleLinkedInShare = () => {
-    const text = `${jobTitle}\n\n${description}\n\nApply here: ${currentUrl}\n\n#JobAlert #Hiring #${companyTag} #Opportunity`;
-    openTab(`https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(text)}`);
+    shareToLinkedIn(shareContent);
   };
 
   const handleTwitterShare = () => {
@@ -41,8 +38,7 @@ const JobShareModal: React.FC<JobShareModalProps> = ({ isOpen, onClose, job }) =
   };
 
   const handleWhatsAppShare = () => {
-    const text = shareContent.text || `*${jobTitle}*\n\n${description}\n\nApply here: ${currentUrl}`;
-    openTab(`https://wa.me/?text=${encodeURIComponent(text)}`);
+    shareToWhatsApp(shareContent);
   };
 
   const handleFacebookShare = () => {
@@ -58,7 +54,7 @@ const JobShareModal: React.FC<JobShareModalProps> = ({ isOpen, onClose, job }) =
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <h3 className="text-xl font-semibold text-gray-900">Share Job</h3>

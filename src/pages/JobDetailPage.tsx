@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { resolveJobBannerUrl } from '../utils/jobBannerUrl';
+import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, Briefcase, Clock, Building, Share2, CheckCircle, ExternalLink } from 'lucide-react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { getSafeCompanyLogo, getCompanyLogo as getLogoFromUtils } from '../utils/logoUtils';
 import { API_ENDPOINTS } from '../config/constants';
 import { formatDetailedTime, getPostingFreshness, formatSalary } from '../utils/textUtils';
@@ -37,7 +38,7 @@ const formatExperience = (exp: string | undefined): string => {
   };
   return map[exp] || exp;
 };
-import { getDisplayEmployerId, getCompanyAbbreviation } from '../utils/jobMigrationUtils';
+import { getCompanyAbbreviation } from '../utils/jobMigrationUtils';
 import QuickApplyButton from '../components/QuickApplyButton';
 import BackButton from '../components/BackButton';
 import JobShareModal from '../components/JobShareModal';
@@ -55,13 +56,11 @@ interface JobDetailPageProps {
 
 const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }) => {
   const { slug } = useParams<{ slug?: string }>();
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const urlJobId = searchParams.get('id') || '';
   const [job, setJob] = useState<any>(null);
   const [companyLogoUrl, setCompanyLogoUrl] = useState<string>('');
   const [companyWebsite, setCompanyWebsite] = useState<string>('');
-  const [jobPoster, setJobPoster] = useState<any>(null);
   const [similarJobs, setSimilarJobs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showShareModal, setShowShareModal] = useState(false);
@@ -100,10 +99,13 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
   }, [jobId, urlJobId]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     const fetchJobDetails = async () => {
       try {
         setLoading(true);
         setJob(null);
+        setSimilarJobs([]);
         setHasApplied(false);
         setApplicationStatus('');
 
@@ -133,13 +135,14 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
 
         // If slug route, fetch by slug first
         if (slug) {
-          const slugRes = await fetch(`${API_ENDPOINTS.JOBS}/slug/${slug}`);
+          const slugRes = await fetch(`${API_ENDPOINTS.JOBS}/slug/${encodeURIComponent(slug)}`, { signal });
           if (slugRes.ok) jobResult = await slugRes.json();
+          else if (slugRes.status === 404 && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(slug)) resolvedJobId = slug;
         }
 
         // Try by UUID/id
         if (!jobResult && resolvedJobId) {
-          let response = await fetch(`${API_ENDPOINTS.JOBS}/${resolvedJobId}`);
+          let response = await fetch(`${API_ENDPOINTS.JOBS}/${resolvedJobId}`, { signal });
           if (response.ok) {
             const data = await response.json();
             // Make sure we got a real job object, not an error
@@ -149,7 +152,7 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
           }
           if (!jobResult) {
             // Try by positionId
-            const posResponse = await fetch(`${API_ENDPOINTS.JOBS}/position/${resolvedJobId}`);
+            const posResponse = await fetch(`${API_ENDPOINTS.JOBS}/position/${resolvedJobId}`, { signal });
             if (posResponse.ok) {
               const data = await posResponse.json();
               if (data && (data.id || data._id || data.jobTitle || data.title)) {
@@ -190,14 +193,17 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
           return;
         }
 
+        if (signal.aborted) return;
         const jobData = jobResult;
+        const relatedJobs: any[] = Array.isArray(jobData.relatedJobs) ? jobData.relatedJobs.slice(0, 4) : [];
+        setSimilarJobs(relatedJobs);
         setJob(jobData);
 
         // Fetch company logo from companies API
         try {
           const companyName = jobData.company || '';
           if (companyName) {
-            const compRes = await fetch(`${API_ENDPOINTS.COMPANIES}?name=${encodeURIComponent(companyName)}`);
+            const compRes = await fetch(`${API_ENDPOINTS.COMPANIES}?name=${encodeURIComponent(companyName)}`, { signal });
             if (compRes.ok) {
               const compData = await compRes.json();
               const companies: any[] = Array.isArray(compData) ? compData : (compData.companies || compData.data || []);
@@ -217,49 +223,38 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
           await checkApplicationStatus(jobData.id || jobData._id || '', user.email);
         }
 
-        if (jobData.employerEmail || jobData.postedBy) {
-          try {
-            const targetEmail = jobData.employerEmail || jobData.postedBy;
-            const posterRes = await fetch(`${API_ENDPOINTS.BASE_URL}/users/by-email/${encodeURIComponent(targetEmail)}`);
-            if (posterRes.ok) {
-              const poster = await posterRes.json();
-              if (poster && poster.email) setJobPoster(poster);
-            }
-          } catch { /* non-critical */ }
-        }
-
-        fetchSimilarJobs(jobData);
+        if (!signal.aborted && relatedJobs.length < 4) fetchSimilarJobs(jobData, relatedJobs, signal);
 
       } catch (error) {
+        if (signal.aborted) return;
         console.error('Job fetch error:', error);
         setJob(null);
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     };
 
     fetchJobDetails();
+    return () => controller.abort();
   }, [jobId, urlJobId, slug]);
 
   // Set Open Graph meta tags for LinkedIn share preview
   useEffect(() => {
     if (!job) return;
     
-    const companyName = job.company || '';
-    const jobTitle = job.jobTitle || job.title || '';
-    const description = (job.jobDescription || job.description || 'Job opportunity').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*\*([^*]+)\*/g, '$1');
+    const companyName = job.company || 'ZyncJobs';
+    const jobTitle = job.jobTitle || job.title || 'Job opportunity';
+    const location = job.location ? ` in ${job.location}` : '';
+    const title = job.seo?.title || `${jobTitle}${location} | ${companyName}`;
+    const description = job.seo?.description || `Apply for the ${jobTitle} role at ${companyName}${location} on ZyncJobs.`;
     
-    // Use backend OG tags route for social sharing
-    const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
-    // Prefer SEO slug URL, fallback to ?id= URL
-    const jobSlug = job.slug;
-    const ogUrl = jobSlug
-      ? `${window.location.origin}/jobs/${jobSlug}`
-      : `${backendUrl}/job-detail?id=${job.id || job._id}`;
-    const canonicalUrl = jobSlug
-      ? `${window.location.origin}/jobs/${jobSlug}`
-      : `${backendUrl}/job-detail?id=${job.id || job._id}`;
-    document.title = `${jobTitle} at ${companyName} | ZyncJobs`;
+    const siteOrigin = /^(www\.)?zyncjobs\.com$/i.test(window.location.hostname)
+      ? 'https://www.zyncjobs.com' : window.location.origin;
+    const jobIdentifier = job.slug || job.id || job._id;
+    const canonicalUrl = jobIdentifier
+      ? new URL(`/jobs/${encodeURIComponent(jobIdentifier)}`, siteOrigin).href
+      : new URL(window.location.pathname, siteOrigin).href;
+    document.title = title;
     
     const setMeta = (property: string, content: string) => {
       let el = document.querySelector(`meta[property='${property}']`) as HTMLMetaElement;
@@ -276,35 +271,35 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
     }
     canonicalEl.href = canonicalUrl;
     
-    setMeta('og:title', `${jobTitle} at ${companyName}`);
-    setMeta('og:description', description.substring(0, 160));
-    setMeta('og:url', ogUrl);
+    setMeta('og:title', title);
+    setMeta('og:description', description);
+    setMeta('og:url', canonicalUrl);
     setMeta('og:type', 'website');
     setMeta('og:site_name', 'ZyncJobs');
     // Use a static, publicly accessible OG image — Facebook requires an absolute URL
     // that returns a real image (not a blank/dynamic endpoint that may fail).
     const staticOgImage = `${window.location.origin}/images/zyncjobs-og-image.png`;
-    const jobHeaderImage = job.jobHeaderImage && !job.jobHeaderImage.startsWith('blob:') ? job.jobHeaderImage : null;
+    const jobHeaderImage = job.jobHeaderImage && !job.jobHeaderImage.startsWith('blob:') ? resolveJobBannerUrl(job.jobHeaderImage) : null;
     const ogImageUrl = jobHeaderImage || staticOgImage;
     setMeta('og:image', ogImageUrl);
     setMeta('og:image:secure_url', ogImageUrl);
     setMeta('og:image:width', '1200');
     setMeta('og:image:height', '630');
     setMeta('og:image:type', 'image/png');
-    setMeta('og:image:alt', `${jobTitle} at ${companyName} | ZyncJobs`);
+    setMeta('og:image:alt', title);
     
-    // Set Twitter meta tags
-    const setTwitterMeta = (name: string, content: string) => {
+    const setNamedMeta = (name: string, content: string) => {
       let el = document.querySelector(`meta[name='${name}']`) as HTMLMetaElement;
       if (!el) { el = document.createElement('meta'); el.setAttribute('name', name); document.head.appendChild(el); }
       el.setAttribute('content', content);
     };
     
-    setTwitterMeta('twitter:card', 'summary_large_image');
-    setTwitterMeta('twitter:title', `${jobTitle} at ${companyName}`);
-    setTwitterMeta('twitter:description', description.substring(0, 160));
-    setTwitterMeta('twitter:url', ogUrl);
-    setTwitterMeta('twitter:image', jobHeaderImage || staticOgImage);
+    setNamedMeta('description', description);
+    setNamedMeta('twitter:card', 'summary_large_image');
+    setNamedMeta('twitter:title', title);
+    setNamedMeta('twitter:description', description);
+    setNamedMeta('twitter:url', canonicalUrl);
+    setNamedMeta('twitter:image', jobHeaderImage || staticOgImage);
   }, [job]);
 
   const checkApplicationStatus = async (jobId: string, userEmail: string) => {
@@ -328,9 +323,9 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
     }
   };
 
-  const fetchSimilarJobs = async (currentJob: any) => {
+  const fetchSimilarJobs = async (currentJob: any, relatedJobs: any[], signal: AbortSignal) => {
     try {
-      const response = await fetch(`${API_ENDPOINTS.JOBS}?limit=100`);
+      const response = await fetch(`${API_ENDPOINTS.JOBS}?limit=100`, { signal });
       if (!response.ok) return;
       const data = await response.json();
       const allJobs: any[] = Array.isArray(data) ? data : (data.jobs || data.data || Object.values(data).find((v: any) => Array.isArray(v)) as any[] || []);
@@ -346,11 +341,9 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
       const currentTitle = currentJob.jobTitle || currentJob.title || '';
       const currentWords = normalize(currentTitle);
 
-      const currentId = String(currentJob._id || currentJob.id || '');
-      const others = allJobs.filter((j: any) => {
-        const jId = String(j._id || j.id || '');
-        return jId !== currentId;
-      });
+      const jobKey = (item: any) => item.slug || String(item._id || item.id || '');
+      const shownJobs = new Set([currentJob, ...relatedJobs].map(jobKey));
+      const others = allJobs.filter(item => !shownJobs.has(jobKey(item)));
 
       const scored = others
         .map((j: any) => {
@@ -370,12 +363,11 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
           return { ...j, _score: score };
         })
         .sort((a: any, b: any) => b._score - a._score)
-        .slice(0, 4);
+        .slice(0, 4 - relatedJobs.length);
 
-      const finalJobs = scored.length > 0 ? scored : others.slice(0, 4);
-      setSimilarJobs(finalJobs);
+      if (!signal.aborted) setSimilarJobs([...relatedJobs, ...scored]);
     } catch (error) {
-      console.error('Error fetching similar jobs:', error);
+      if (!signal.aborted) console.error('Error fetching similar jobs:', error);
     }
   };
 
@@ -427,6 +419,37 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
     }
   };
 
+  const jobHeaderRef = useRef<HTMLDivElement>(null);
+  const [showApplyBar, setShowApplyBar] = useState(false);
+
+  useEffect(() => {
+    const header = jobHeaderRef.current;
+    if (!header) return;
+
+    let frame: number | undefined;
+    const update = () => {
+      if (frame !== undefined) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = undefined;
+        const bottom = header.getBoundingClientRect().bottom;
+        // Keep wheel and touch adjustments near the edge from restarting the transition.
+        setShowApplyBar(visible => bottom <= (visible ? 24 : 0));
+      });
+    };
+
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    const resizeObserver = new ResizeObserver(update);
+    resizeObserver.observe(header);
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      resizeObserver.disconnect();
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
+    };
+  }, [job, loading]);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -459,7 +482,7 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
   }
 
   // Helper function to render apply buttons - avoids deeply nested ternaries
-  const renderApplyButtons = () => {
+  const renderApplyButtons = (compact = false) => {
     if (job.applyUrl) {
       return (
         <a
@@ -495,7 +518,7 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
     // Not applied, no external URL
     return (
       <>
-        <QuickApplyButton
+        {!compact && <QuickApplyButton
           jobId={job.id || job._id || String(jobId || '')}
           jobTitle={job.jobTitle || job.title}
           company={job.company}
@@ -508,7 +531,7 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
               if (user?.email && jid) checkApplicationStatus(jid, user.email);
             }, 1000);
           }}
-        />
+        />}
         <button 
           onClick={async () => {
             const jid = job.id || job._id || String(jobId || '');
@@ -552,11 +575,13 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
           }}
           className="bg-blue-600 text-white px-4 py-2.5 rounded-lg font-semibold hover:bg-blue-700 transition-colors text-sm whitespace-nowrap"
         >
-          {user && (user.name || user.fullName) ? 'Apply with Cover Letter' : 'Login to Apply'}
+          {user && (user.name || user.fullName) ? (compact ? 'Apply now' : 'Apply with Cover Letter') : 'Login to Apply'}
         </button>
       </>
     );
   };
+
+  const canApply = user?.type !== 'employer' && user?.userType !== 'employer';
 
   return (
     <div className="job-detail-page min-h-screen">
@@ -566,29 +591,38 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
         isVisible={notification.isVisible}
         onClose={() => setNotification(n => ({ ...n, isVisible: false }))}
       />
+        <div className="job-detail-apply-bar" data-visible={showApplyBar} inert={showApplyBar ? undefined : ''}>
+          <div className="portal-page-container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 job-detail-apply-bar-inner">
+            <div className="job-detail-apply-identity">
+              <p title={job.jobTitle || job.title}>{job.jobTitle || job.title}</p>
+              <p title={job.company}>
+                <Link to={`/company-details?company=${encodeURIComponent(job.company || '')}`} className="hover:underline">
+                  {job.company}
+                </Link>
+              </p>
+            </div>
+            {canApply && <div className="job-detail-apply-bar-action">{renderApplyButtons(true)}</div>}
+          </div>
+        </div>
       {/* Job Header */}
-      <div className="job-detail-header">
-        <div className="portal-page-container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className="portal-page-container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <BackButton 
             fallback={user?.type === 'employer' || user?.userType === 'employer' ? '/my-jobs' : '/job-listings'}
             text={`Back to ${user?.type === 'employer' || user?.userType === 'employer' ? 'My Jobs' : 'Jobs'}`}
             className="mb-4"
           />
 
-          <div className="job-detail-heading flex flex-col">
-            <div className="flex flex-col sm:flex-row items-start gap-4">
-              <div className="job-detail-logo w-16 h-16 rounded-xl bg-white flex items-center justify-center p-2 sm:p-3 flex-shrink-0">
-                <img
-                  src={getCompanyLogo(job)}
-                  alt={job.company}
-                  className="w-full h-full object-contain rounded"
-                />
-              </div>
-              <div className="flex-1">
+        <div className="job-detail-grid grid grid-cols-1">
+          <div className="job-detail-main min-w-0 space-y-6">
+          <div ref={jobHeaderRef} className="job-detail-heading flex flex-col">
+            <div className="flex items-start gap-4">
+              <div className="min-w-0 flex-1">
                 <h1 className="text-xl sm:text-3xl font-bold text-gray-900 mb-2">{job.jobTitle || job.title}</h1>
                 <div className="flex items-center space-x-2 text-lg text-blue-600 font-medium mb-4">
                   <Building className="w-5 h-5" />
-                  <span>{job.company}</span>
+                  <Link to={`/company-details?company=${encodeURIComponent(job.company || '')}`} className="hover:underline">
+                    {job.company}
+                  </Link>
                 </div>
                 
                 <div className="flex flex-wrap items-center gap-6 text-sm text-gray-600">
@@ -627,9 +661,16 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
                   </div>
                 </div>
               </div>
+              <div className="job-detail-logo w-16 h-16 rounded-xl bg-white flex items-center justify-center p-2 sm:p-3 flex-shrink-0">
+                <img
+                  src={getCompanyLogo(job)}
+                  alt={job.company}
+                  className="w-full h-full object-contain rounded"
+                />
+              </div>
             </div>
             
-            <div className="job-detail-actions mt-4 flex flex-wrap items-center gap-2 sm:gap-3">
+            <div className="job-detail-actions flex flex-wrap items-center gap-2 sm:gap-3">
               {/* nationality restriction banner */}
               {(job.nationalityRestriction || job.nationality_restriction || job.nationalityRequirement) && (
                 <div className="w-full lg:w-auto flex items-center gap-2 bg-red-50 border border-red-300 rounded-lg px-3 py-2">
@@ -637,6 +678,14 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
                   <p className="text-sm text-red-700 font-bold">{job.nationalityRestriction || job.nationality_restriction || job.nationalityRequirement}</p>
                 </div>
               )}
+              <div className="job-detail-posting-meta flex flex-1 flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600">
+                {(job.createdAt || job.posted) && (
+                  <span>Posted: <strong className="font-semibold text-slate-800">{formatDetailedTime(job.createdAt || job.posted)}</strong></span>
+                )}
+                {Number.isSafeInteger(Number(job.postingDetails?.numberOfPeople)) && Number(job.postingDetails?.numberOfPeople) > 0 && (
+                  <span>Openings: <strong className="font-semibold text-slate-800">{Number(job.postingDetails.numberOfPeople)}</strong></span>
+                )}
+              </div>
               <button 
                 onClick={() => setShowShareModal(true)}
                 className="bg-gray-100 text-gray-700 px-4 py-2.5 rounded-lg font-semibold hover:bg-gray-200 transition-colors flex items-center space-x-2 text-sm"
@@ -653,84 +702,75 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
               )}
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* Main grid: banner+description on left, logo+sidebar on right */}
-      <div className="portal-page-container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="job-detail-grid grid grid-cols-1">
-
-          {/* Left col: Banner image + Job Description as ONE card */}
-          <div className="job-detail-main min-w-0">
             <div className="job-description-card bg-white overflow-hidden">
               {job.jobHeaderImage && (
                 <div className="job-detail-banner">
-                  <img src={job.jobHeaderImage} alt={`${job.company} workplace`} className="w-full h-full object-cover" />
+                  <img src={resolveJobBannerUrl(job.jobHeaderImage)} alt={`${job.company} workplace`} className="w-full h-full object-cover" />
                 </div>
               )}
               <div className="job-detail-description p-6">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">About the role</h2>
+                <h2 className="text-2xl font-bold text-gray-900 mb-6">Job description</h2>
                 
                 {(() => {
                   const rawDesc = job.jobDescription || job.description || '';
                   if (!rawDesc.trim()) return <p className="text-sm text-gray-500">No description available.</p>;
 
-                  const sections = getJobDescriptionSections(rawDesc);
+                  const sections = getJobDescriptionSections(rawDesc, job.requirements || '');
 
-                  // Section config: [bucket, display label, color, bullet?]
-                  const sectionOrder: Array<[string, string, string, boolean]> = [
-                    ['summary',       'Job Summary',                  'text-blue-700  border-blue-200  bg-blue-50',    false],
-                    ['about',         'About the Company',            'text-gray-700  border-gray-200  bg-gray-50',    false],
-                    ['responsibilities','What You Will Do',           'text-indigo-700 border-indigo-200 bg-indigo-50', true],
-                    ['requirements',  'What We Are Looking For',      'text-purple-700 border-purple-200 bg-purple-50', true],
-                    ['skills',        'Technical Skills & Expertise', 'text-teal-700  border-teal-200  bg-teal-50',    true],
-                    ['competencies',  'What Makes You Stand Out',     'text-orange-700 border-orange-200 bg-orange-50', true],
-                    ['expEdu',        'Experience & Education',        'text-green-700  border-green-200  bg-green-50',  false],
-                    ['goodtohave',    'Good to Have',                 'text-amber-700  border-amber-200  bg-amber-50',  true],
-                    ['benefits',      'Compensation & Benefits',      'text-emerald-700 border-emerald-200 bg-emerald-50', true],
-                    ['eligibility',   'Eligibility Criteria',         'text-gray-700 border-gray-200 bg-gray-50', false],
-                    ['apply',         'How to Apply',                 'text-blue-600  border-blue-100  bg-blue-50',    false],
+                  const sectionOrder: Array<[string, string, boolean]> = [
+                    ['summary', 'Job summary', false],
+                    ['about', 'About the company', false],
+                    ['responsibilities', 'Roles and responsibilities', true],
+                    ['requirements', 'Requirements and qualifications', true],
+                    ['skills', 'Technical skills', true],
+                    ['competencies', 'Professional skills', true],
+                    ['expEdu', 'Experience and education', false],
+                    ['goodtohave', 'Preferred qualifications', true],
+                    ['benefits', 'Compensation and benefits', true],
+                    ['eligibility', 'Eligibility criteria', false],
+                    ['apply', 'How to apply', false],
                   ];
 
                   return (
-                    <div className="space-y-7">
-                      {sectionOrder.map(([key, label, , forceBullet]) => {
+                    <div className="job-description-sections">
+                      {sectionOrder.map(([key, label, defaultList]) => {
                         const lines = sections[key];
                         if (!lines?.length) return null;
-                        const items = key === 'apply' ? lines.map(localizeApplyInstructions) : lines;
+                        const bullet = /^[-*•–]\s+/;
+                        const blocks: Array<{ type: 'heading' | 'paragraph' | 'list'; lines: string[] }> = [];
+
+                        lines.forEach((raw, index) => {
+                          const line = key === 'apply' ? localizeApplyInstructions(raw) : raw;
+                          const next = lines[index + 1] ?? '';
+                          const heading = !bullet.test(line) && /^\d+[.)]\s+/.test(line) && bullet.test(next);
+                          const type = heading ? 'heading' : defaultList || bullet.test(line) ? 'list' : 'paragraph';
+                          const previous = blocks[blocks.length - 1];
+                          if (type === 'list' && previous?.type === 'list') {
+                            previous.lines.push(line.replace(bullet, ''));
+                          } else {
+                            blocks.push({ type, lines: [line.replace(bullet, '')] });
+                          }
+                        });
+
                         return (
-                          <div key={key}>
-                            <h4 className={`font-semibold text-sm uppercase tracking-wide text-gray-800 mb-3 pb-1.5 border-b border-gray-100`}>{label}</h4>
-                            {forceBullet ? (
-                              <ul className="space-y-2">
-                                {items.map((line, i) => (
-                                  <li key={i} className="flex items-start gap-2.5">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-gray-400 mt-2 flex-shrink-0" />
-                                    <span className="text-sm text-gray-700 leading-relaxed">{line.replace(/^[-\u2022\u2013\*]\s*/, '')}</span>
-                                  </li>
-                                ))}
-                              </ul>
+                          <section key={key} className="job-description-section">
+                            <h3>{label}</h3>
+                            {blocks.map(({ type, lines }, index) => type === 'list' ? (
+                              <ul key={index}>{lines.map((line, itemIndex) => <li key={itemIndex}>{line}</li>)}</ul>
+                            ) : type === 'heading' ? (
+                              <h4 key={index}>{lines[0]}</h4>
                             ) : (
-                              <div className="space-y-1.5">
-                                {items.map((line, i) => (
-                                  <p key={i} className="text-sm text-gray-700 leading-relaxed">{line}</p>
-                                ))}
-                              </div>
-                            )}
-                          </div>
+                              <p key={index}>{lines[0]}</p>
+                            ))}
+                          </section>
                         );
                       })}
                     </div>
                   );
                 })()}
                 
-                {/* Created By & On Details */}
                 <div className="border-t border-gray-100 pt-6 mt-8">
                   <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500">
-                    <div className="flex items-center space-x-1">
-                      <span className="font-medium">Created By:</span>
-                      <span>{job.postedBy || jobPoster?.name || jobPoster?.fullName || 'System'}</span>
-                    </div>
                     <div className="flex items-center space-x-1">
                       <span className="font-medium">Posted:</span>
                       <span className="text-blue-600 font-medium">{formatDetailedTime(job.createdAt)}</span>
@@ -742,7 +782,7 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
                     </div>
                     <div className="flex items-center space-x-1">
                       <span className="font-medium">Company:</span>
-                      <span>{job.employerCompany || jobPoster?.company || job.company}</span>
+                      <span>{job.company}</span>
                     </div>
                     {(job.jobCategory || job.category) && (
                       <div className="flex items-center space-x-1">
@@ -750,18 +790,6 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
                         <span className="text-blue-600">{job.jobCategory || job.category}</span>
                       </div>
                     )}
-                    {/* Employer ID and Position ID - Enhanced Display */}
-                    {(() => {
-                      const displayEmployerId = getDisplayEmployerId(job, jobPoster);
-                      return displayEmployerId ? (
-                        <div className="flex items-center space-x-1">
-                          <span className="font-medium text-gray-700">Employer ID:</span>
-                          <span className="text-blue-600 font-bold text-sm bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
-                            {displayEmployerId}
-                          </span>
-                        </div>
-                      ) : null;
-                    })()} 
                     {(() => {
                       const rawPos = job.positionId;
                       if (!rawPos) return null;
@@ -801,20 +829,7 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
                 {(job.type || job.jobType) && <div><dt>Employment</dt><dd>{Array.isArray(job.type || job.jobType) ? (job.type || job.jobType).join(', ') : job.type || job.jobType}</dd></div>}
               </dl>
               {user?.type !== 'employer' && user?.userType !== 'employer' && <div className="job-overview-apply">{renderApplyButtons()}</div>}
-              <p className="job-overview-date">Posted {formatDetailedTime(job.createdAt || job.posted)}</p>
             </section>
-            {/* Company Logo Card */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200" style={{display:'flex', alignItems:'center', justifyContent:'center', minHeight:'200px'}}>
-              <div style={{display:'flex', flexDirection:'column', alignItems:'center', gap:'4px'}}>
-                <img
-                  src={getCompanyLogo(job)}
-                  alt={job.company}
-                  style={{width:'160px', height:'80px', objectFit:'contain', display:'block'}}
-                />
-                <p style={{fontSize:'18px', fontWeight:'700', color:'#111827', textAlign:'center', margin:'0', lineHeight:'1.3'}}>{job.company}</p>
-                <p style={{fontSize:'13px', color:'#6b7280', textAlign:'center', margin:'0', lineHeight:'1.3'}}>Company</p>
-              </div>
-            </div>
             {/* Skills */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Required Skills</h3>
@@ -857,23 +872,21 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
 
 
 
-          </div>
-        </div>
             {/* Similar Jobs */}
-            <div className="job-related-section">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Similar Jobs</h3>
+            <div className="job-related-section p-5">
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">Similar Jobs</h2>
               <div className="job-related-grid">
                 {similarJobs.length > 0 ? (
-                  similarJobs.map((sj) => (
-                    <div
-                      key={sj._id || sj.id}
-                      className="border border-gray-100 rounded-lg p-3 hover:shadow-md cursor-pointer transition-shadow"
-                      onClick={() => {
-                        const sjSlug = sj.slug;
-                        const sjId = sj._id || sj.id;
-                        if (sjSlug) navigate(`/jobs/${sjSlug}`);
-                        else onNavigate(`job-detail/${sjId}`);
-                      }}
+                  similarJobs.map((sj) => {
+                    const sjId = sj._id || sj.id;
+                    const href = sj.slug
+                      ? `/jobs/${encodeURIComponent(sj.slug)}`
+                      : `/job-detail?id=${encodeURIComponent(String(sjId))}`;
+                    return (
+                    <Link
+                      key={sjId}
+                      to={href}
+                      className="block border border-gray-100 rounded-lg p-3 hover:shadow-md transition-shadow"
                     >
                       {/* Logo + Company */}
                       <div className="flex items-center justify-between mb-2">
@@ -908,13 +921,19 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
                           </span>
                         )}
                       </div>
-                    </div>
-                  ))
+                    </Link>
+                    );
+                  })
                 ) : (
                   <p className="text-sm text-gray-500">No similar jobs found</p>
                 )}
               </div>
+              <Link to="/job-listings" className="mt-4 inline-block text-blue-700 underline hover:text-blue-800">
+                Browse all jobs
+              </Link>
             </div>
+          </div>
+        </div>
       </div>
 
       {/* Job Share Modal */}

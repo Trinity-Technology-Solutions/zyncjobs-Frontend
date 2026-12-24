@@ -1,0 +1,5 @@
+User-agent: *
+Disallow:
+
+Sitemap: https://www.zyncjobs.com/sitemap.xml
+Sitemap: https://www.zyncjobs.com/sitemap-jobs.xml

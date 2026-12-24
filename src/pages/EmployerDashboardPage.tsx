@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getApplicationJobId, getId } from '../utils/getId';
-import { Briefcase, MessageSquare, FileText, Bookmark, Settings, Trash2, LogOut, Bell, Users, UserPlus, MapPin, Mail, TrendingUp, BarChart2, Search, Calendar, Clock, Video, Sparkles, Shield, RefreshCw, AlertTriangle, Flame, PartyPopper, Link2 } from 'lucide-react';
+import { Briefcase, MessageSquare, FileText, FileSearch, Bookmark, Settings, Trash2, LogOut, Bell, Users, UserPlus, MapPin, Mail, TrendingUp, BarChart2, Search, Calendar, Clock, Video, Sparkles, Shield, RefreshCw, AlertTriangle, Flame, PartyPopper, Link2, ChevronDown } from 'lucide-react';
 import CandidateProfileView from './CandidateProfileView';
 import {
   AreaChart, Area, PieChart, Pie, Cell,
@@ -1061,6 +1061,7 @@ const EmployerDashboardPage: React.FC<EmployerDashboardPageProps> = ({ onNavigat
                 }, external: true, show: true },
                 { key: 'job-management',   label: 'Job Management',    icon: <Briefcase className="w-[18px] h-[18px] flex-shrink-0" />, action: () => withRoleCheck('Job Management', 'Recruiter', () => onNavigate('job-management')), external: true, show: true },
                 { key: 'ranking',          label: 'Candidate Ranking', icon: <svg className="w-[18px] h-[18px] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>, action: () => withRoleCheck('Candidate Ranking', 'Recruiter', () => onNavigate('candidate-ranking')), external: true, show: true },
+                { key: 'resume-vetting', label: 'Resume Vetting', icon: <FileSearch className="h-[18px] w-[18px] shrink-0" />, action: () => withRoleCheck('Resume Vetting', 'Recruiter', () => onNavigate('resume-vetting')), external: true, show: true },
                 { key: 'ai-recruiter',     label: 'AI Recruiter',      icon: <Sparkles className="w-[18px] h-[18px] flex-shrink-0" />, action: () => withRoleCheck('AI Recruiter', 'Recruiter', () => onNavigate('ai-recruiter')), external: true, show: true },
                 { key: 'applications',     label: 'Applications',      icon: <Users className="w-[18px] h-[18px] flex-shrink-0" />, action: () => withRoleCheck('Applications', 'Recruiter', () => setActiveMenu('applications')), badge: applications.length || null, show: true },
                 { key: 'interviews',       label: 'Interviews',        icon: <MessageSquare className="w-[18px] h-[18px] flex-shrink-0" />, action: () => withRoleCheck('Interviews', 'Recruiter', () => setActiveMenu('interviews')), badge: interviews.length || null, show: true },
@@ -1068,7 +1069,7 @@ const EmployerDashboardPage: React.FC<EmployerDashboardPageProps> = ({ onNavigat
                 { key: 'ats-dashboard',    label: 'Recruiter Analytics', icon: <svg className="w-[18px] h-[18px] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>, action: () => withRoleCheck('Recruiter Analytics', 'Recruiter', () => onNavigate('ats-dashboard')), external: true, show: true },
                 // { key: 'analytics', label: 'Analytics', icon: <TrendingUp className="w-[18px] h-[18px] flex-shrink-0" />, action: () => onNavigate('analytics'), external: true, show: true }, // TODO: enable after complete structure is built
                 { key: 'team',             label: 'Team',              icon: <Users className="w-[18px] h-[18px] flex-shrink-0" />, action: () => withRoleCheck('Team Management', 'Owner', () => setActiveMenu('team')), show: true },
-                { key: 'auto-rejection',   label: 'AI Screening',      icon: <Settings className="w-[18px] h-[18px] flex-shrink-0" />, action: () => withRoleCheck('AI Screening', 'Owner', () => setActiveMenu('auto-rejection')), show: true },
+                { key: 'auto-rejection',   label: 'AI Screening',      icon: <Settings className="w-[18px] h-[18px] flex-shrink-0" />, action: () => withRoleCheck('AI Screening', 'Recruiter', () => setActiveMenu('auto-rejection')), show: true },
                 { key: 'candidate-search', label: 'Search Candidates', icon: <Search className="w-[18px] h-[18px] flex-shrink-0" />, action: () => withRoleCheck('Search Candidates', 'Recruiter', () => onNavigate('candidate-search')), external: true, show: true },
                 { key: 'saved-candidates', label: 'Saved Candidates',  icon: <Bookmark className="w-[18px] h-[18px] flex-shrink-0" />, action: () => withRoleCheck('Saved Candidates', 'Recruiter', () => setActiveMenu('saved-candidates')), show: true },
                 { key: 'credentialing',    label: 'Credentialing',     icon: <Shield className="w-[18px] h-[18px] flex-shrink-0" />, action: () => withRoleCheck('Credentialing', 'Owner', () => setActiveMenu('credentialing')), show: true },
@@ -1380,7 +1381,7 @@ const EmployerDashboardPage: React.FC<EmployerDashboardPageProps> = ({ onNavigat
               )}
 
               {/* ── Stat Cards ── */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
+              <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
                 {stats.map((stat, index) => {
                   const isPositive = !stat.percentage.startsWith('-');
                   const numericPct = parseInt(stat.percentage.replace(/[^0-9-]/g, '')) || 0;
@@ -1480,16 +1481,16 @@ const EmployerDashboardPage: React.FC<EmployerDashboardPageProps> = ({ onNavigat
                     </div>
 
                     {/* Tabs */}
-                    <div className="flex overflow-x-auto border-b border-slate-200 px-4 gap-1 pt-1.5 bg-slate-50/50">
+                    <div className="employer-performance-tabs grid grid-cols-[repeat(2,minmax(0,1fr))] gap-1 border-b border-slate-200 bg-slate-50/50 px-2 pt-1.5 lg:flex lg:flex-wrap lg:px-4" role="group" aria-label="Job performance filter">
                       {tabs.map(t => (
-                        <button key={t.key} onClick={() => setChartFilterJobId(`tab:${t.key}`)}
-                          className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold whitespace-nowrap border-b-2 transition-all ${
+                        <button key={t.key} type="button" aria-pressed={activeTab === t.key} onClick={() => setChartFilterJobId(`tab:${t.key}`)}
+                          className={`flex min-w-0 min-h-11 items-center justify-between gap-1.5 px-2 py-2 text-left text-xs leading-tight font-semibold border-b-2 transition-colors lg:justify-start lg:px-3 ${
                             activeTab === t.key
                               ? 'border-[#2563eb] text-[#2563eb] font-bold'
                               : 'border-transparent text-[#64748b] hover:text-[#1e3a8a]'
                           }`}>
                           {t.label}
-                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          <span className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                             activeTab === t.key
                               ? 'bg-[#eff6ff] text-[#2563eb] border border-[#bfdbfe]'
                               : 'bg-slate-100 text-[#64748b]'
@@ -1901,6 +1902,25 @@ const EmployerDashboardPage: React.FC<EmployerDashboardPageProps> = ({ onNavigat
                             <span className="text-xs text-slate-400">· Applied: {new Date(application.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                           </div>
                           <ApplicationScreeningFlag application={application} />
+                          {Array.isArray(application.screeningAnswers) && application.screeningAnswers.length > 0 && (
+                            <details className="group my-4 overflow-hidden rounded-xl border border-slate-200 bg-white text-sm">
+                              <summary className="flex cursor-pointer list-none items-center gap-3 bg-slate-50 px-3.5 py-3 text-slate-900 hover:bg-blue-50/60 focus-visible:outline-offset-[-3px] [&::-webkit-details-marker]:hidden">
+                                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-blue-100/70 text-blue-700"><FileText size={16} aria-hidden="true" /></span>
+                                <span className="min-w-0 flex-1 font-semibold">Screening answers</span>
+                                <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600">{application.screeningAnswers.length}</span>
+                                <ChevronDown size={16} className="shrink-0 text-slate-500 motion-safe:transition-transform group-open:rotate-180" aria-hidden="true" />
+                              </summary>
+                              <dl className="divide-y divide-slate-100 border-t border-slate-200 px-4">
+                                {application.screeningAnswers.map((entry: { id: string; prompt: string; answer: string; preferred?: string; meetsPreferred?: boolean }) => (
+                                  <div key={entry.id} className="py-3">
+                                    <dt className="[overflow-wrap:anywhere] font-semibold text-slate-900">{entry.prompt}</dt>
+                                    <dd className="mt-1 [overflow-wrap:anywhere] text-slate-700">{entry.answer || <span className="italic text-slate-500">Skipped</span>}</dd>
+                                    {entry.meetsPreferred === false && <dd className="mt-2 inline-flex max-w-full [overflow-wrap:anywhere] rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">Preferred answer ? {entry.preferred}</dd>}
+                                  </div>
+                                ))}
+                              </dl>
+                            </details>
+                          )}
                           {application.coverLetter && application.coverLetter !== 'No cover letter' && (
                             <div className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg mb-3 border-l-2 border-[#1e3a8a]">
                               <strong className="text-slate-800">Cover Letter:</strong> {application.coverLetter.length > 100 ? `${application.coverLetter.substring(0, 100)}...` : application.coverLetter}
@@ -2607,7 +2627,10 @@ const EmployerDashboardPage: React.FC<EmployerDashboardPageProps> = ({ onNavigat
                 </div>
               </div>
               <div className="employer-rejection-workspace">
-                <AutoRejectionSettings onSave={(settings) => console.log('Settings saved:', settings)} />
+                <AutoRejectionSettings
+                  jobId={new URLSearchParams(dashboardLocation.search).get('screeningJobId') || undefined}
+                  canEdit={isOwner}
+                />
               </div>
             </>
           ) : activeMenu === 'credentialing' ? (
@@ -2638,7 +2661,7 @@ const EmployerDashboardPage: React.FC<EmployerDashboardPageProps> = ({ onNavigat
       {showNotifications && (
         <>
           <div
-            className="fixed inset-0 bg-black bg-opacity-50 z-40" style={{ top: headerHeight }}
+            className="fixed inset-0 z-40 bg-slate-950/25" style={{ top: headerHeight }}
             onClick={() => setShowNotifications(false)}
           />
           <div id="employer-notification-panel" role="region" aria-label="Notifications" className="employer-notification-drawer fixed right-0 w-full sm:w-96 bg-white shadow-xl z-50" style={{ top: headerHeight, height: `calc(100dvh - ${headerHeight}px)` }}>

@@ -9,6 +9,7 @@ import NavigationTracker from './components/NavigationTracker';
 import { setupGlobalErrorHandler } from './utils/enhancedErrorHandler';
 import { backendMonitor } from './utils/backendMonitor';
 import './utils/mobileTouchDebugger'; // Load mobile touch debugger
+import './styles/tailwind.css';
 import './styles/mobile.css'; // Load mobile styles
 
 Sentry.init({

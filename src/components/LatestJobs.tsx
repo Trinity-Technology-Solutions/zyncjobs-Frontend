@@ -9,7 +9,6 @@ import { getId } from '../utils/getId';
 
 interface LatestJobsProps {
   onNavigate?: (page: string, data?: any) => void;
-  user?: any;
 }
 
 interface Job {
@@ -21,7 +20,6 @@ interface Job {
   location: string;
   jobType: string;
   description: string;
-  postedBy?: string;
   salary: {
     min: number;
     max: number;
@@ -47,7 +45,7 @@ function getSkillLabels(skills: Job['skills']): string[] {
   return [...unique.values()];
 }
 
-const LatestJobs: React.FC<LatestJobsProps> = ({ onNavigate, user }) => {
+const LatestJobs: React.FC<LatestJobsProps> = ({ onNavigate }) => {
   const [jobs, setJobs] = useState<Job[]>([]);
   const latestJobsRef = useRef<HTMLElement>(null);
   const [loading, setLoading] = useState(true);
@@ -101,28 +99,6 @@ const LatestJobs: React.FC<LatestJobsProps> = ({ onNavigate, user }) => {
       setCompanyLogos(logoMap);
       setCompanyWebsites(websiteMap);
     } catch {}
-  };
-
-  const deleteJob = async (jobId: string) => {
-    if (!confirm('Are you sure you want to delete this job posting?')) {
-      return;
-    }
-    
-    try {
-      const response = await fetch(`${API_ENDPOINTS.JOBS}/${jobId}`, {
-        method: 'DELETE',
-      });
-      
-      if (response.ok) {
-        setJobs(prev => prev.filter(job => getId(job) !== jobId));
-        window.dispatchEvent(new CustomEvent("zync:alert", { detail: { message: "Job deleted successfully!" } }));
-      } else {
-        window.dispatchEvent(new CustomEvent("zync:alert", { detail: { message: "Failed to delete job. Please try again." } }));
-      }
-    } catch (error) {
-      console.error('Error deleting job:', error);
-      window.dispatchEvent(new CustomEvent("zync:alert", { detail: { message: "Error deleting job. Please try again." } }));
-    }
   };
 
   useEffect(() => {
@@ -302,14 +278,6 @@ const LatestJobs: React.FC<LatestJobsProps> = ({ onNavigate, user }) => {
                         >
                           View Details
                         </button>
-                        {user?.email === job.postedBy && (
-                          <button
-                            onClick={() => deleteJob(getId(job) || '')}
-                            className="bg-red-600 text-white px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold hover:bg-red-700 transition-colors"
-                          >
-                            Delete
-                          </button>
-                        )}
                       </div>
                       <div className="text-right flex-shrink-0">
                         <span className="font-semibold text-gray-900 text-xs sm:text-sm">

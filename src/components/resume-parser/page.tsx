@@ -1,3 +1,4 @@
+import { mapParsedSections } from '../../utils/parsedProfileSections';
 ﻿"use client";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import ResumePdfPreview from "./ResumePdfPreview";
@@ -329,8 +330,8 @@ function ParsedResultsTable({ resume }: { resume: ParsedResume }) {
       {r.competitions?.length > 0 && (
         <SectionCard title="Competitions" icon={<SvgIcon name="competition" />}>
           <ul className="space-y-1">
-            {r.competitions.map((c: string, i: number) => (
-              <li key={i} className="text-sm text-gray-700 flex gap-2"><span className="text-gray-300">•</span>{c}</li>
+            {r.competitions.map((c: string | { name?: string; description?: string }, i: number) => (
+              <li key={i} className="text-sm text-gray-700 flex gap-2"><span className="text-gray-300">•</span>{typeof c === 'string' ? c : c.name || c.description}</li>
             ))}
           </ul>
         </SectionCard>
@@ -975,23 +976,6 @@ useEffect(() => {
                       percentage: class10.percentage || class10.gpa || '',
                     } : (currentUser.educationClass10 || {});
 
-                    // Projects — always use parsed if available
-                    const projects = r.projects?.length > 0
-                      ? r.projects.map((pr: any) => ({
-                          projectName: pr.name || pr.projectName || '',
-                          description: Array.isArray(pr.descriptions) ? pr.descriptions.join(' ') : (pr.description || ''),
-                        }))
-                      : (currentUser.projects || []);
-
-                    // Certifications — always use parsed if available
-                    const certifications = r.certifications?.length > 0
-                      ? r.certifications.map((c: any) => ({
-                          certificationName: c.name || '',
-                          provider: c.provider || '',
-                          date: c.date || '',
-                        }))
-                      : (currentUser.certifications || {});
-
                     const updatedUser = {
                       ...currentUser,
                       name: resume.profile.name || currentUser.name || '',
@@ -1001,14 +985,11 @@ useEffect(() => {
                       profileSummary: r.summary?.trim() || currentUser.profileSummary || '',
                       skills,
                       employment,
-                      internships,
                       educationCollege,
                       educationClass12,
                       educationClass10,
-                      projects,
-                      certifications,
-                      languages: Array.isArray(r.languages) && r.languages.length ? r.languages : (currentUser.languages || []),
-                      awards: Array.isArray(r.awards) && r.awards.length ? r.awards : (currentUser.awards || ''),
+                      ...mapParsedSections(r, currentUser),
+                      internships,
                       email: currentUser.email,
                     };
 

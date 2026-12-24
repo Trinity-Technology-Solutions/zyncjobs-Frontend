@@ -95,7 +95,7 @@ const JobManagementPage: React.FC<JobManagementPageProps> = ({ onNavigate, user,
     try {
       setLoading(true);
       const ownerEmail = getEffectiveEmployerEmail();
-      const response = await fetch(`${API_ENDPOINTS.BASE_URL}/jobs/employer/email/${encodeURIComponent(ownerEmail)}`);
+      const response = await apiFetch(`${API_ENDPOINTS.BASE_URL}/jobs/employer/email/${encodeURIComponent(ownerEmail)}`);
       if (response.ok) {
         const employerJobs = await response.json();
         
@@ -790,7 +790,7 @@ const JobManagementPage: React.FC<JobManagementPageProps> = ({ onNavigate, user,
       <Footer onNavigate={onNavigate} />
 
       {showCollaborateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md">
             <div className="flex items-center justify-between px-6 py-4 border-b">
               <div className="flex items-center gap-2">

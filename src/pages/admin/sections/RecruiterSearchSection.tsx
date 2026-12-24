@@ -1,3 +1,4 @@
+import SearchAutocomplete from '../../../components/SearchAutocomplete';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Search, Download, X, ChevronLeft, ChevronRight, MapPin,
@@ -505,11 +506,11 @@ export default function RecruiterSearchSection({ onUnauthorized, onNavigateToTal
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 items-end">
           <div>
             <label className="block text-xs text-gray-400 mb-1">Job Title</label>
-            <input value={jobTitle} onChange={e => setJobTitle(e.target.value)} placeholder="e.g. Java Developer" className={inputCls} />
+            <SearchAutocomplete kind="job" value={jobTitle} onChange={setJobTitle} placeholder="Search job title" />
           </div>
           <div>
             <label className="block text-xs text-gray-400 mb-1">Location</label>
-            <input value={location} onChange={e => setLocation(e.target.value)} placeholder="e.g. Chennai" className={inputCls} />
+            <SearchAutocomplete kind="location" value={location} onChange={setLocation} placeholder="Search location" />
           </div>
           <div>
             <label className="block text-xs text-gray-400 mb-1">Gender</label>

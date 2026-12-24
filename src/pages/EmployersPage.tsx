@@ -287,7 +287,7 @@ const EmployersPage = ({ onNavigate, user, onLogout }: {
               Start hiring smarter today
             </h2>
             <p className="text-blue-100 text-lg mb-8 max-w-2xl mx-auto">
-              Join thousands of companies using ZyncJobs to find and hire the right talent — faster.
+              Find and hire professionals across industries with ZyncJobs. Post roles, connect with candidates, and move hiring forward.
             </p>
             <div className="flex flex-col sm:flex-row gap-3.5 justify-center items-stretch sm:items-center">
               <WorkButton text="Create Free Account" onClick={() => go('employer-register')} />

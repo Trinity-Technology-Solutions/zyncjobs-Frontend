@@ -139,7 +139,7 @@ Skills: ${Array.isArray(s.skills_to_learn) ? s.skills_to_learn.join(', ') : ''}`
 export async function sendAIMessage(
   messages: ChatMessage[],
   systemPrompt: string,
-  _signal?: AbortSignal,
+  signal?: AbortSignal,
   maxTokens = 800
 ): Promise<string> {
   const userMsg = messages.find(m => m.role === 'user')?.content || '';
@@ -148,11 +148,12 @@ export async function sendAIMessage(
   const isRecruiter = systemPrompt.toLowerCase().includes('recruiter') || systemPrompt.toLowerCase().includes('hiring');
   const query = isRecruiter ? `recruiter: ${userMsg}` : isCareerCoach ? `career advice: ${userMsg}` : userMsg;
   try {
-    const data = await executeAI(query, { systemPrompt, maxTokens, history });
+    const data = await executeAI(query, { systemPrompt, maxTokens, history }, isRecruiter ? 'recruiter' : 'candidate', signal);
     const reply = extractReply(data);
     if (reply) return reply;
     throw new Error('Empty response');
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) throw error;
     throw new Error('AI agent unavailable');
   }
 }

@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@config "../../tailwind.config.js";
+
+@theme {
+  --font-sans: "IBM Plex Sans", sans-serif;
+}
